@@ -40,7 +40,7 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Install Android SDK packages
-        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+        run: sdkmanager --install "platform-tools" "platforms;android-37" "build-tools;37.0.0"
 
       - name: Install JavaScript dependencies
         run: npm install --no-audit --no-fund
@@ -54,6 +54,17 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Configure Android 17 (API 37)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed -i -E 's/(compileSdkVersion[[:space:]]*=[[:space:]]*)[0-9]+/\\137/' android/variables.gradle
+          sed -i -E 's/(targetSdkVersion[[:space:]]*=[[:space:]]*)[0-9]+/\\137/' android/variables.gradle
+          sed -i -E "s/com.android.tools.build:gradle:[0-9.]+/com.android.tools.build:gradle:8.9.0/" android/build.gradle
+          sed -i -E 's/gradle-[0-9.]+-(all|bin)\\.zip/gradle-8.11.1-all.zip/' android/gradle/wrapper/gradle-wrapper.properties
+          grep -E 'compileSdkVersion|targetSdkVersion' android/variables.gradle
+          grep 'com.android.tools.build:gradle' android/build.gradle
+
       - name: Sync web assets to Android
         run: npx cap sync android
 
@@ -61,14 +72,17 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon --stacktrace assembleDebug
 
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/Fictor-Open-World-Nuansa-Indonesia.apk
+
       - name: Verify APK exists
-        run: test -s android/app/build/outputs/apk/debug/app-debug.apk
+        run: test -s android/app/build/outputs/apk/debug/Fictor-Open-World-Nuansa-Indonesia.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: carter-desa-life-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Fictor-Open-World-Nuansa-Indonesia-Android17
+          path: android/app/build/outputs/apk/debug/Fictor-Open-World-Nuansa-Indonesia.apk
           if-no-files-found: error
           retention-days: 30
 
