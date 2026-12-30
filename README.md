@@ -55,22 +55,6 @@ public/
    - Juga mengikuti jam perangkat asli & bisa dites langsung lewat tombol **Tes Suara Azan** di menu **Pause**.
    - Untuk memakai rekaman suara asli, upload `azan.mp3` atau `musik_loading.mp3` ke `public/audio/` dan isi bagian `"audio"` di `public/manifest.json`.
 
-## Update Desa & NPC (Anime 3D)
-
-Update branch ini menambahkan:
-- Tiga tipe rumah 3D desa: rumah Joglo, rumah panggung, dan rumah beton.
-- Tiga blok sawah 3D dengan petak berundak, pematang, saluran irigasi, dan rumpun padi instanced.
-- Jalan kampung, lampu jalan, dan kanal kecil.
-- Distrik luar Jakarta 3D tambahan dengan boulevard, trotoar, gedung apartemen/kantor, dan deretan ruko.
-- NPC procedural dengan rig tulang sederhana dan animasi idle/jalan/kejar yang berbeda; warga, petani, polisi, dan tentara memiliki pakaian serta aksesori berbeda.
-- Collision footprint untuk rumah desa, bangunan toko, dan beberapa bangunan kota agar Carter/NPC tidak menembus objek tersebut.
-
-### Model Carter milik pemain
-Model Carter yang memiliki rig humanoid dapat dipasang sebagai:
-`public/models/character/carter.glb`
-
-Nama tulang humanoid seperti Hips, Spine, Head, LeftArm/RightArm, dan kaki dapat digunakan oleh procedural animation rig. Jika model belum ada di folder tersebut, game tetap memakai karakter fallback. File model yang diunggah di percakapan belum disalin ke repository; upload file GLB ke lokasi di atas agar ikut terbawa saat deploy.
-
 ## Jalankan Secara Lokal
 
 ```bash
