@@ -1,0 +1,216 @@
+{
+  "version": "1.0.0",
+  "title": "Desa Life to City 3D",
+  "description": "Arsip game open-world Indonesia yang mudah di-update lewat GitHub. Ganti/tambah model .glb atau .fbx, texture, audio, akses kota, kendaraan, dan NPC cukup dari file ini.",
+  "character": {
+    "name": "Carter",
+    "model": "",
+    "fallbackCandidates": [
+      "./models/character/carter.glb",
+      "./models/character/carter.fbx",
+      "./carter.glb",
+      "./carter.fbx"
+    ],
+    "height": 1.78,
+    "scale": 1.0
+  },
+  "defaultMapId": "desa_jakarta",
+  "maps": [
+    {
+      "id": "desa_jakarta",
+      "name": "Desa Sukamaju & Jakarta",
+      "type": "builtin",
+      "model": "",
+      "scale": 1.0,
+      "spawn": { "x": -34, "z": 10, "rotY": 1.63 },
+      "description": "Map bawaan: Desa, Masjid Al-Ikhlas, Jembatan Desa, Kota Jakarta, dan Pantai 3D."
+    },
+    {
+      "id": "custom_github_map",
+      "name": "Map Custom (GLB/FBX)",
+      "type": "file",
+      "model": "",
+      "fallbackCandidates": [
+        "./models/maps/map.glb",
+        "./models/maps/map.fbx",
+        "./map.glb",
+        "./map.fbx"
+      ],
+      "targetSize": 420,
+      "scale": 1.0,
+      "spawn": { "x": 0, "z": 0, "rotY": 3.14 },
+      "enabled": true,
+      "description": "Aktif otomatis saat file map.glb atau map.fbx di-upload ke public/models/maps/ atau root repo."
+    }
+  ],
+  "zones": {
+    "desa": {
+      "enabled": true,
+      "label": "DESA SUKAMAJU",
+      "mosque": { "x": -48, "z": -28 }
+    },
+    "jembatan": {
+      "enabled": true,
+      "label": "JEMBATAN DESA"
+    },
+    "kota": {
+      "enabled": true,
+      "label": "KOTA JAKARTA"
+    },
+    "pantai": {
+      "enabled": true,
+      "label": "PANTAI & LAUT 3D"
+    }
+  },
+  "vehicles": [
+    {
+      "id": "drake",
+      "type": "truck",
+      "label": "Monster Truck DRAKE",
+      "enabled": true,
+      "owned": true,
+      "model": "",
+      "x": -42,
+      "z": 7.5,
+      "rotY": 1.45,
+      "targetSize": 5.2
+    },
+    {
+      "id": "motor_desa",
+      "type": "motorcycle",
+      "label": "Motor Sport Desa",
+      "enabled": true,
+      "owned": false,
+      "model": "",
+      "x": -27,
+      "z": 7.5,
+      "rotY": 1.55,
+      "targetSize": 2.2
+    },
+    {
+      "id": "taxi_jkt",
+      "type": "car",
+      "label": "Taksi Jakarta",
+      "enabled": true,
+      "owned": false,
+      "model": "",
+      "x": 42,
+      "z": -7.5,
+      "rotY": -1.57,
+      "isTaxi": true,
+      "targetSize": 4.2
+    },
+    {
+      "id": "sedan_jkt",
+      "type": "car",
+      "label": "Mobil Kota",
+      "enabled": true,
+      "owned": false,
+      "model": "",
+      "x": 112,
+      "z": -8,
+      "rotY": 1.57,
+      "color": "#2563eb",
+      "targetSize": 4.2
+    },
+    {
+      "id": "motor_jkt",
+      "type": "motorcycle",
+      "label": "Motor Balap Jakarta",
+      "enabled": true,
+      "owned": false,
+      "model": "",
+      "x": 82,
+      "z": -16,
+      "rotY": 0.4,
+      "color": "#16a34a",
+      "targetSize": 2.2
+    },
+    {
+      "id": "police_jkt",
+      "type": "police",
+      "label": "Mobil Patroli POLRI",
+      "enabled": true,
+      "owned": false,
+      "model": "",
+      "x": 68,
+      "z": 12,
+      "rotY": 1.57,
+      "isPolice": true,
+      "targetSize": 4.4
+    },
+    {
+      "id": "boat_pantai",
+      "type": "boat",
+      "label": "Speedboat Pantai",
+      "enabled": true,
+      "owned": false,
+      "model": "",
+      "x": -34,
+      "z": 132,
+      "rotY": 3.14,
+      "isBoat": true,
+      "targetSize": 5.5
+    },
+    {
+      "id": "heli_jkt",
+      "type": "helicopter",
+      "label": "Helikopter Indonesia",
+      "enabled": true,
+      "owned": false,
+      "model": "",
+      "x": 122,
+      "z": 36,
+      "rotY": -1.57,
+      "isHeli": true,
+      "targetSize": 7.8
+    }
+  ],
+  "npcs": {
+    "peacefulStart": true,
+    "allowPolice": true,
+    "allowMilitary": true,
+    "models": {
+      "villager": "",
+      "citizen": "",
+      "police": "",
+      "military": ""
+    },
+    "spawns": [
+      { "role": "villager", "x": -50, "z": -14, "color": "#16a34a", "hp": 3 },
+      { "role": "villager", "x": -40, "z": 22, "color": "#d97706", "hp": 3 },
+      { "role": "villager", "x": -72, "z": -10, "color": "#0284c7", "hp": 3 },
+      { "role": "citizen", "x": 48, "z": -12, "color": "#7c3aed", "hp": 3 },
+      { "role": "citizen", "x": 74, "z": -12, "color": "#ec4899", "hp": 3 },
+      { "role": "citizen", "x": 102, "z": 12, "color": "#0d9488", "hp": 3 },
+      { "role": "police", "x": 64, "z": 17, "hp": 5 },
+      { "role": "police", "x": 86, "z": 10, "hp": 5 },
+      { "role": "military", "x": -16, "z": 9, "hp": 7 },
+      { "role": "military", "x": 136, "z": -36, "hp": 7 }
+    ]
+  },
+  "textures": {
+    "road": "",
+    "ground": "",
+    "water": ""
+  },
+  "audio": {
+    "azan": "",
+    "loadingMusic": "",
+    "gunshot": "",
+    "slash": "",
+    "vehicleDoor": ""
+  },
+  "azan": {
+    "enabled": true,
+    "startTimeMinutes": 715,
+    "secondsPerGameMinute": 0.65,
+    "followRealClock": true,
+    "schedule": [
+      { "hour": 12, "label": "Dzuhur", "weatherIdx": 0 },
+      { "hour": 15, "label": "Ashar", "weatherIdx": 0 },
+      { "hour": 18, "label": "Maghrib", "weatherIdx": 1 },
+      { "hour": 19, "label": "Isya", "weatherIdx": 2 }
+    ]
+  }
+}

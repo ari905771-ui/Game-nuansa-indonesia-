@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>CARTER: DESA LIFE - INDONESIA OPEN WORLD</title>
+<meta name="description" content="Open world 3D Indonesia dari Desa Sukamaju, Jembatan Desa, Kota Jakarta (Monas & Bundaran HI), hingga Pantai & Laut dengan kendaraan lengkap.">
+<meta property="og:title" content="CARTER: DESA LIFE - INDONESIA OPEN WORLD">
+<meta property="og:description" content="Jelajahi Desa, Kota Jakarta, dan Pantai Indonesia dengan motor, mobil polisi, perahu, dan helikopter.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body,#canvas-container{width:100%;height:100%;overflow:hidden}
+body{background:#090d14;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+canvas{display:block}
+
+/* Rotating Ken Burns background artwork shared by Menu, Load, and Loading screens (no blur over WebGL) */
+.art-stage{
+  position:fixed;inset:0;z-index:0;overflow:hidden;background:#0a0f18;
+}
+.art-slide{
+  position:absolute;inset:-4%;width:108%;height:108%;
+  object-fit:cover;opacity:0;
+  transition:opacity 1.2s ease;
+  transform-origin:center center;
+  will-change:transform,opacity;
+}
+.art-slide.active{
+  opacity:1;
+  animation:kenBurns 14s ease-in-out infinite alternate;
+}
+@keyframes kenBurns{
+  0%{transform:scale(1.02) translate(-1.5%, -1%)}
+  50%{transform:scale(1.09) translate(1.2%, 0.8%)}
+  100%{transform:scale(1.05) translate(-0.8%, 1.2%)}
+}
+.art-vignette{
+  position:absolute;inset:0;
+  background:
+    linear-gradient(90deg, rgba(6,10,16,0.92) 0%, rgba(8,12,20,0.68) 44%, rgba(8,12,20,0.28) 100%),
+    linear-gradient(180deg, rgba(6,10,16,0.35) 0%, rgba(6,10,16,0.12) 45%, rgba(6,10,16,0.92) 100%);
+}
+
+/* GTA SA APK–style Main Menu */
+#menu-overlay{
+  position:fixed;inset:0;z-index:50;display:flex;align-items:center;
+  transition:opacity .38s ease;
+}
+.menu-shell{
+  position:relative;z-index:2;width:100%;max-width:420px;
+  padding:28px 28px 24px;display:flex;flex-direction:column;gap:10px;
+}
+.id-brand{
+  display:inline-flex;align-items:center;gap:9px;margin-bottom:2px;
+  font-size:11px;font-weight:900;letter-spacing:.14em;color:#facc15;text-transform:uppercase;
+}
+.id-flag-svg{
+  width:24px;height:15px;border-radius:2px;border:1px solid rgba(255,255,255,0.65);flex-shrink:0;
+  box-shadow:0 1px 4px rgba(0,0,0,0.5);
+}
+#menu-overlay h1{
+  font-size:clamp(30px,6.8vw,46px);font-weight:900;color:#fff;
+  line-height:0.98;letter-spacing:.01em;text-transform:uppercase;
+  text-shadow:0 4px 18px rgba(0,0,0,0.85), 2px 2px 0 #b91c1c;
+}
+.menu-sub{
+  color:#e2e8f0;font-size:12px;font-weight:800;letter-spacing:.14em;margin-bottom:10px;
+  text-shadow:0 2px 8px rgba(0,0,0,0.9);
+}
+.menu-btn{
+  width:100%;max-width:300px;padding:13px 18px;border:0;
+  border-left:4px solid rgba(255,255,255,0.28);border-radius:4px;
+  background:rgba(12,18,28,0.84);color:#f8fafc;
+  font-size:15px;font-weight:900;letter-spacing:.06em;text-align:left;
+  cursor:pointer;display:flex;align-items:center;justify-content:space-between;
+  text-transform:uppercase;transition:transform .1s,background .15s,border-color .15s;
+}
+.menu-btn:hover{background:rgba(24,34,50,0.94);border-left-color:#facc15}
+.menu-btn:active{transform:scale(.97)}
+#btn-play{
+  background:linear-gradient(90deg,#16a34a,#15803d);border-left-color:#fde047;color:#fff;
+  box-shadow:0 6px 20px rgba(22,163,74,0.38);
+}
+#btn-load-menu{
+  background:rgba(15,23,42,0.88);border-left-color:#38bdf8;
+}
+.upload-row{
+  display:flex;gap:6px;max-width:300px;align-items:stretch;
+}
+.upload-row .menu-btn{flex:1;padding:10px 14px;font-size:12.5px}
+#btn-upload-carter{border-left-color:#60a5fa}
+#btn-upload-map{border-left-color:#fb923c}
+.glb-reset-btn{
+  width:38px;border:1px solid rgba(248,113,113,0.45);border-radius:4px;
+  background:rgba(127,29,29,0.75);color:#fecaca;font-weight:900;font-size:13px;
+  cursor:pointer;display:none;
+}
+.glb-reset-btn.visible{display:block}
+.saved-chip{
+  font-size:10px;padding:2px 6px;border-radius:3px;
+  background:rgba(34,197,94,0.22);color:#86efac;border:1px solid rgba(74,222,128,0.4);
+  font-weight:800;letter-spacing:.04em;
+}
+.menu-note{
+  font-size:11px;color:#cbd5e1;margin-top:4px;line-height:1.45;max-width:305px;
+  text-shadow:0 1px 4px rgba(0,0,0,0.9);
+}
+.menu-foot{
+  display:flex;gap:8px;max-width:300px;margin-top:2px;
+}
+.mini-pill{
+  padding:8px 12px;border-radius:4px;border:1px solid rgba(255,255,255,0.28);
+  background:rgba(10,16,24,0.78);color:#fff;font-size:11px;font-weight:800;cursor:pointer;
+}
+.mini-pill.active{border-color:#facc15;color:#fde047}
+
+/* Load Game Screen */
+#load-overlay{
+  position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;
+  padding:16px;
+}
+.load-card{
+  position:relative;z-index:2;width:min(440px,94vw);
+  background:rgba(10,15,24,0.92);border:2px solid rgba(250,204,21,0.55);
+  border-radius:8px;padding:20px;box-shadow:0 14px 40px rgba(0,0,0,0.75);
+}
+.load-card h2{
+  font-size:20px;font-weight:900;color:#facc15;letter-spacing:.08em;margin-bottom:4px;
+}
+.load-sub{font-size:11px;color:#cbd5e1;margin-bottom:14px}
+.slot-list{display:flex;flex-direction:column;gap:9px;margin-bottom:14px}
+.slot-item{
+  border:1px solid rgba(148,163,184,0.3);border-left:4px solid #38bdf8;
+  border-radius:5px;padding:11px 12px;background:rgba(24,34,48,0.88);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+.slot-item.empty{border-left-color:rgba(148,163,184,0.3);opacity:0.65}
+.slot-meta{font-size:12px;line-height:1.4}
+.slot-title{font-weight:900;color:#fff;font-size:13px}
+.slot-desc{color:#cbd5e1;font-size:11px}
+.slot-actions{display:flex;gap:6px;flex-shrink:0}
+.slot-btn{
+  padding:7px 11px;border:0;border-radius:4px;font-size:11px;font-weight:900;cursor:pointer;
+}
+.slot-btn.load{background:#22c55e;color:#052e16}
+.slot-btn.del{background:#7f1d1d;color:#fecaca}
+.load-back{
+  width:100%;padding:11px;border:1px solid rgba(255,255,255,0.28);border-radius:5px;
+  background:rgba(30,41,59,0.9);color:#fff;font-weight:900;font-size:12.5px;cursor:pointer;
+}
+
+/* Loading Screen (GTA SA style rotating artwork + music + progress bar!) */
+#loading-screen{
+  position:fixed;inset:0;z-index:70;display:none;flex-direction:column;
+  justify-content:flex-end;background:#090d14;
+}
+.loading-panel{
+  position:relative;z-index:2;padding:24px 28px 30px;
+  background:linear-gradient(180deg, rgba(6,10,16,0) 0%, rgba(6,10,16,0.9) 42%, rgba(6,10,16,0.97) 100%);
+}
+.loading-top-row{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:10px;
+}
+#loading-title{
+  font-size:clamp(22px,4.5vw,32px);font-weight:900;color:#facc15;letter-spacing:.04em;
+  text-shadow:0 3px 12px rgba(0,0,0,0.9);
+}
+#loading-hint{
+  font-size:12.5px;color:#e2e8f0;font-weight:600;margin-top:3px;max-width:520px;
+}
+#loading-pct{
+  font-size:20px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;
+}
+.loading-bar-track{
+  width:100%;height:9px;border-radius:999px;background:rgba(255,255,255,0.18);
+  overflow:hidden;border:1px solid rgba(255,255,255,0.22);
+}
+#loading-bar-fill{
+  width:0%;height:100%;background:linear-gradient(90deg,#ce1126,#f8fafc,#facc15);
+  transition:width .18s linear;
+}
+.loading-foot{
+  display:flex;align-items:center;justify-content:space-between;margin-top:10px;font-size:11px;color:#cbd5e1;
+}
+#loading-music-btn{
+  padding:5px 10px;border-radius:4px;border:1px solid rgba(250,204,21,0.55);
+  background:rgba(15,23,42,0.85);color:#fde047;font-weight:800;font-size:11px;cursor:pointer;
+}
+
+/* Main HUD */
+#hud{position:fixed;inset:0;z-index:10;pointer-events:none;display:none}
+#top-left-cluster{
+  position:absolute;top:12px;left:12px;display:flex;align-items:flex-start;gap:10px;
+}
+#btn-pause{
+  pointer-events:auto;width:36px;height:36px;margin-top:8px;
+  border-radius:8px;border:2px solid rgba(255,255,255,0.75);
+  background:rgba(24,28,34,0.46);color:#fff;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+#btn-pause:active{transform:scale(.93)}
+
+#radar-col{display:flex;flex-direction:column;align-items:flex-start}
+#wanted-row{display:flex;gap:3px;margin:0 0 3px 16px;font-size:13px;line-height:1}
+.wanted-star{color:rgba(255,255,255,0.24);text-shadow:0 1px 3px rgba(0,0,0,0.65)}
+.wanted-star.active{color:#facc15;text-shadow:0 0 6px rgba(250,204,21,0.8)}
+
+#minimap-wrap{
+  position:relative;width:116px;height:116px;margin-bottom:13px;
+  border:2.5px solid rgba(255,255,255,0.88);
+  border-radius:50%;overflow:visible;
+  background:#221b1b;box-shadow:0 4px 16px rgba(0,0,0,0.52);
+}
+#minimap{width:100%;height:100%;border-radius:50%;display:block}
+#minimap-n{
+  position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;
+  border-radius:50%;background:rgba(15,20,28,0.88);border:1.5px solid rgba(255,255,255,0.85);
+  font-size:10px;font-weight:900;color:#fff;
+  display:flex;align-items:center;justify-content:center;pointer-events:none;
+}
+
+/* Zone + Indonesian Flag + Compact HP Bar (spaced well below N compass!) */
+#zone-badge{
+  padding:5px 9px;border-radius:7px;
+  background:rgba(10,16,24,0.68);border:1px solid rgba(255,255,255,0.18);
+  color:#fff;font-size:10.5px;font-weight:800;display:flex;flex-direction:column;gap:4px;
+  min-width:136px;text-shadow:0 1px 2px #000;
+}
+.zone-row{display:flex;align-items:center;gap:6px}
+.hp-track{width:100%;height:5px;border-radius:999px;background:rgba(255,255,255,0.2);overflow:hidden}
+#hp-bar{width:100%;height:100%;background:#4ade80;transition:width .18s}
+#health-text{color:#86efac;font-size:10px;margin-left:auto}
+
+/* Contextual vehicle enter/steal/exit card */
+#vehicle-prompt{
+  pointer-events:auto;margin-top:8px;padding:9px 13px;
+  border-radius:8px;background:rgba(12,18,24,0.78);
+  border:1px solid rgba(56,189,248,0.45);
+  display:none;flex-direction:column;align-items:center;justify-content:center;
+  min-width:138px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.5);
+}
+#vehicle-prompt:active{transform:scale(.96)}
+.vp-top{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;color:#fff}
+.vp-sub{font-size:13px;font-weight:900;color:#38bdf8;margin-top:1px}
+
+/* Top-Right: Weapons + Ammo + Name + Cash */
+#combat-hud{
+  position:absolute;top:12px;right:16px;text-align:right;
+  text-shadow:0 2px 6px rgba(0,0,0,0.78);pointer-events:auto;
+}
+#weapon-slots{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-bottom:2px}
+.weapon-slot{
+  background:none;border:0;color:rgba(255,255,255,0.42);cursor:pointer;
+  padding:2px;display:flex;align-items:center;transition:color .15s,transform .15s;
+}
+.weapon-slot.active{color:#fff;transform:scale(1.08)}
+.weapon-slot svg{width:28px;height:20px;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.8))}
+#ammo-row{display:flex;align-items:baseline;justify-content:flex-end;gap:8px;font-weight:900;line-height:1}
+#ammo-mag{font-size:17px;color:#fff}
+#ammo-reserve{font-size:16px;color:rgba(255,255,255,0.62)}
+#weapon-name{font-size:12.5px;font-weight:800;color:#f1f5f9;margin-top:2px}
+#cash{font-size:28px;font-weight:900;color:#fff;letter-spacing:-0.01em;margin-top:1px}
+#save-indicator{
+  margin-top:4px;font-size:10px;font-weight:800;color:#86efac;
+  opacity:0;transition:opacity .3s;
+}
+#save-indicator.show{opacity:1}
+
+#crosshair{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:22px;height:22px;display:none;pointer-events:none;
+}
+#crosshair::before,#crosshair::after{
+  content:"";position:absolute;background:rgba(255,255,255,0.92);
+  box-shadow:0 0 3px rgba(0,0,0,0.85);
+}
+#crosshair::before{left:10px;top:2px;width:2px;height:18px}
+#crosshair::after{top:10px;left:2px;height:2px;width:18px}
+
+#status-toast{
+  position:absolute;top:16px;left:50%;transform:translateX(-50%);
+  padding:6px 14px;border-radius:999px;background:rgba(10,16,24,0.82);
+  border:1px solid rgba(255,255,255,0.22);font-size:12px;font-weight:700;
+  white-space:nowrap;display:none;
+}
+
+/* Helicopter altitude controls (shown only while piloting helicopter) */
+#heli-controls{
+  position:absolute;right:20px;bottom:164px;display:none;flex-direction:column;gap:8px;
+  pointer-events:auto;
+}
+.heli-btn{
+  width:56px;height:44px;border-radius:10px;border:1.5px solid rgba(255,255,255,0.5);
+  background:rgba(15,23,42,0.58);color:#fff;font-size:13px;font-weight:900;cursor:pointer;
+}
+.heli-btn:active{background:rgba(56,189,248,0.45)}
+
+/* Virtual Joystick */
+#joystick-zone{
+  position:absolute;bottom:24px;left:24px;width:112px;height:112px;
+  border-radius:50%;border:1.5px solid rgba(255,255,255,0.26);
+  background:rgba(255,255,255,0.05);pointer-events:auto;touch-action:none;
+  display:flex;align-items:center;justify-content:center;
+}
+#joystick-zone.dragging{border-color:rgba(255,255,255,0.62);background:rgba(255,255,255,0.12)}
+#joystick-knob{
+  width:42px;height:42px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.42);
+  background:rgba(255,255,255,0.14);pointer-events:none;
+}
+
+/* Action Buttons */
+#action-buttons{
+  position:absolute;bottom:22px;right:20px;pointer-events:auto;touch-action:none;
+  width:180px;height:132px;
+}
+.act-btn{
+  position:absolute;border-radius:50%;
+  border:1.5px solid rgba(255,255,255,0.38);
+  background:rgba(15,23,32,0.26);color:rgba(255,255,255,0.92);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.act-btn:active{transform:scale(.92);background:rgba(255,255,255,0.24);border-color:#fff}
+.act-btn.active{border-color:#38bdf8;background:rgba(56,189,248,0.3);color:#fff}
+.act-btn svg{width:22px;height:22px}
+#btn-attack{width:64px;height:64px;right:0;bottom:0;border-width:2px}
+#btn-jump{width:46px;height:46px;right:74px;bottom:4px}
+#aim-btn{width:46px;height:46px;right:6px;bottom:76px}
+#btn-sprint{width:42px;height:42px;right:128px;bottom:14px}
+#btn-weapon{width:42px;height:42px;right:64px;bottom:62px}
+#btn-reload{width:40px;height:40px;right:114px;bottom:72px}
+
+/* Pause Screen */
+#pause-screen{
+  position:absolute;inset:0;background:rgba(5,9,18,0.76);
+  display:none;align-items:center;justify-content:center;pointer-events:auto;padding:16px;
+}
+#pause-card{
+  background:rgba(16,24,38,0.97);padding:20px 22px;
+  border:1px solid rgba(148,163,184,0.45);border-radius:14px;
+  width:min(320px,92vw);text-align:center;
+}
+#pause-card h2{color:#facc15;font-size:19px;margin-bottom:10px;letter-spacing:.06em}
+.pause-control{
+  text-align:left;margin:8px 0;padding:7px 10px;border-radius:8px;
+  background:rgba(255,255,255,0.06);font-size:12px;color:#e2e8f0;
+}
+.pause-control label{display:flex;justify-content:space-between;margin-bottom:3px;font-weight:700}
+.pause-control input[type="range"]{width:100%;accent-color:#38bdf8}
+.pause-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
+#pause-card .p-btn{
+  display:block;width:100%;padding:10px 8px;border:0;border-radius:8px;
+  font-size:12px;font-weight:800;cursor:pointer;
+}
+#btn-resume{background:#22c55e;color:#052e16;margin-top:8px}
+#btn-save-now{background:#0284c7;color:#fff}
+#btn-sound{background:#0f766e;color:#fff}
+#btn-weather{background:#2563eb;color:#fff}
+#btn-mission{background:#d97706;color:#fff}
+#btn-restart{background:#334155;color:#fff;margin-top:7px}
+#btn-exit{background:#7f1d1d;color:#fecaca;margin-top:7px}
+
+@media(max-width:640px){
+  .menu-shell{padding:20px 18px}
+  #top-left-cluster{top:10px;left:10px;gap:8px}
+  #minimap-wrap{width:96px;height:96px;margin-bottom:14px}
+  #wanted-row{margin-left:10px;font-size:11px}
+  #zone-badge{min-width:122px;padding:4px 7px}
+  #combat-hud{top:10px;right:12px}
+  #cash{font-size:24px}
+  #joystick-zone{width:96px;height:96px;bottom:18px;left:16px}
+  #joystick-knob{width:36px;height:36px}
+  #action-buttons{bottom:16px;right:14px;width:168px;height:124px}
+  #btn-attack{width:58px;height:58px}
+  #heli-controls{right:14px;bottom:154px}
+}
+</style>
+</head>
+<body>
+<div id="canvas-container"></div>
+
+<!-- GTA SA APK–style Main Menu with Rotating Ken Burns Artwork -->
+<div id="menu-overlay">
+  <div class="art-stage" id="menu-art-stage">
+    <img class="art-slide active" data-art="0" alt="Desa Indonesia">
+    <img class="art-slide" data-art="1" alt="Kota Jakarta">
+    <img class="art-slide" data-art="2" alt="Pantai Indonesia">
+    <div class="art-vignette"></div>
+  </div>
+  <div class="menu-shell">
+    <div class="id-brand">
+      <svg class="id-flag-svg" viewBox="0 0 24 16"><rect width="24" height="8" fill="#ce1126"/><rect y="8" width="24" height="8" fill="#ffffff"/></svg>
+      <span>INDONESIA OPEN WORLD</span>
+    </div>
+    <h1>CARTER:<br>DESA LIFE</h1>
+    <div class="menu-sub">DESA • JAKARTA • PANTAI 3D</div>
+
+    <button id="btn-play" class="menu-btn">
+      <span>MULAI BARU</span><span>▶</span>
+    </button>
+    <button id="btn-load-menu" class="menu-btn">
+      <span>MUAT SIMPANAN</span><span id="load-count-badge" class="saved-chip" style="display:none">0</span>
+    </button>
+
+    <div class="upload-row">
+      <button id="btn-upload-carter" class="menu-btn">
+        <span>UPLOAD CARTER (GLB/FBX)</span><span id="saved-carter-chip" class="saved-chip" style="display:none">SAVED</span>
+      </button>
+      <button id="btn-reset-carter" class="glb-reset-btn" title="Hapus Carter tersimpan">✕</button>
+    </div>
+
+    <div class="upload-row">
+      <button id="btn-upload-map" class="menu-btn">
+        <span>UPLOAD MAP (GLB/FBX)</span><span id="saved-map-chip" class="saved-chip" style="display:none">SAVED</span>
+      </button>
+      <button id="btn-reset-map" class="glb-reset-btn" title="Hapus Map tersimpan">✕</button>
+    </div>
+
+    <div class="menu-foot">
+      <button id="btn-menu-music" class="mini-pill active">♪ Musik: ON</button>
+      <button id="btn-next-art" class="mini-pill">↻ Ganti Foto</button>
+    </div>
+
+    <input id="file-carter" type="file" accept=".glb,.gltf,.fbx" hidden>
+    <input id="file-map" type="file" accept=".glb,.gltf,.fbx" hidden>
+
+    <div class="menu-note">
+      Mendukung <b>.glb / .gltf / .fbx</b> &amp; tersimpan permanen. Tambah/ganti map, kendaraan, NPC, texture &amp; suara mudah lewat <b>public/manifest.json</b> di GitHub!
+    </div>
+  </div>
+</div>
+
+<!-- Load Game Menu -->
+<div id="load-overlay">
+  <div class="art-stage" id="load-art-stage">
+    <img class="art-slide active" data-art="1" alt="Jakarta">
+    <div class="art-vignette"></div>
+  </div>
+  <div class="load-card">
+    <h2>MUAT SIMPANAN</h2>
+    <div class="load-sub" id="load-glb-summary">Status Model: Default Desa &amp; Jakarta</div>
+    <div style="margin-bottom:10px">
+      <label style="display:block;font-size:11px;font-weight:700;color:#cbd5e1;margin-bottom:4px">PILIH MAP (ARSIP GITHUB)</label>
+      <select id="load-map-selector" style="width:100%;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.22);background:#0f172a;color:#fff;font-size:12px;font-weight:700"></select>
+    </div>
+    <div class="slot-list" id="slot-list"></div>
+    <button id="btn-load-back" class="load-back">← KEMBALI KE MENU</button>
+  </div>
+</div>
+
+<!-- GTA SA–style Loading Screen with Random Rotating Photos & Music -->
+<div id="loading-screen">
+  <div class="art-stage" id="loading-art-stage">
+    <img class="art-slide active" data-art="0" alt="Desa">
+    <img class="art-slide" data-art="1" alt="Jakarta">
+    <img class="art-slide" data-art="2" alt="Pantai">
+    <div class="art-vignette"></div>
+  </div>
+  <div class="loading-panel">
+    <div class="loading-top-row">
+      <div>
+        <div id="loading-title">MEMUAT INDONESIA...</div>
+        <div id="loading-hint">Menyiapkan Desa Sukamaju, Jembatan Desa, Kota Jakarta &amp; Pantai 3D...</div>
+      </div>
+      <div id="loading-pct">0%</div>
+    </div>
+    <div class="loading-bar-track"><div id="loading-bar-fill"></div></div>
+    <div class="loading-foot">
+      <span>CARTER: DESA LIFE • Auto-Save Aktif</span>
+      <button id="loading-music-btn">♪ Musik: ON</button>
+    </div>
+  </div>
+</div>
+
+<!-- In-Game Open World HUD -->
+<div id="hud">
+  <div id="top-left-cluster">
+    <button id="btn-pause" title="Pause">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+        <rect x="6" y="5" width="4" height="14" rx="1"/>
+        <rect x="14" y="5" width="4" height="14" rx="1"/>
+      </svg>
+    </button>
+    <div id="radar-col">
+      <div id="wanted-row">
+        <span class="wanted-star">★</span><span class="wanted-star">★</span><span class="wanted-star">★</span>
+        <span class="wanted-star">★</span><span class="wanted-star">★</span><span class="wanted-star">★</span>
+      </div>
+      <div id="minimap-wrap">
+        <canvas id="minimap" width="240" height="240"></canvas>
+        <div id="minimap-n">N</div>
+      </div>
+      <div id="zone-badge">
+        <div class="zone-row">
+          <svg class="id-flag-svg" style="width:18px;height:12px" viewBox="0 0 24 16"><rect width="24" height="8" fill="#ce1126"/><rect y="8" width="24" height="8" fill="#ffffff"/></svg>
+          <span id="zone-name">DESA SUKAMAJU</span>
+          <span id="game-clock" style="margin-left:auto;color:#fde047;font-variant-numeric:tabular-nums">11:55</span>
+        </div>
+        <div class="zone-row">
+          <div class="hp-track"><div id="hp-bar"></div></div>
+          <span id="health-text">100</span>
+        </div>
+      </div>
+      <button id="vehicle-prompt">
+        <div class="vp-top">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1">
+            <circle cx="12" cy="12" r="9"/>
+            <circle cx="12" cy="12" r="2.2"/>
+            <path d="M12 14.2V21M3.8 10.5l6.2 1.2M20.2 10.5l-6.2 1.2"/>
+          </svg>
+          <span id="vp-title">Naik ke</span>
+        </div>
+        <div class="vp-sub" id="vp-sub">Monster Truck</div>
+      </button>
+    </div>
+  </div>
+
+  <div id="combat-hud">
+    <div id="weapon-slots">
+      <button class="weapon-slot active" title="Senapan serbu">
+        <svg viewBox="0 0 36 18" fill="currentColor">
+          <path d="M2 10h21l2-2h7v2h-6l-2 2h-4l-1 4h-3l.8-4H9l-1 3H5l1-3H2z"/>
+        </svg>
+      </button>
+      <button class="weapon-slot" title="Pistol">
+        <svg viewBox="0 0 28 18" fill="currentColor">
+          <path d="M5 6h17v4h-8l-2 6H8l1-6H5z"/>
+        </svg>
+      </button>
+      <button class="weapon-slot" title="Pisau">
+        <svg viewBox="0 0 28 18" fill="currentColor">
+          <path d="M3 13l10-8 10-2-6 8-7 2-4 3z"/>
+        </svg>
+      </button>
+    </div>
+    <div id="ammo-row">
+      <span id="ammo-mag">200</span>
+      <span id="ammo-reserve">50</span>
+    </div>
+    <div id="weapon-name">Senapan serbu</div>
+    <div id="cash">$50</div>
+    <div id="save-indicator">● Auto-Saved</div>
+  </div>
+
+  <div id="crosshair"></div>
+  <div id="status-toast"></div>
+
+  <div id="heli-controls">
+    <button class="heli-btn" id="btn-heli-up">▲ NAIK</button>
+    <button class="heli-btn" id="btn-heli-down">▼ TURUN</button>
+  </div>
+
+  <div id="joystick-zone"><div id="joystick-knob"></div></div>
+
+  <div id="action-buttons">
+    <button class="act-btn" id="btn-sprint" title="Lari">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="14" cy="4.5" r="2"/>
+        <path d="M6 12l4-2 3 2 4-1M10 10l-2 5 4 1-1 5M13 12l3 4 2 4"/>
+      </svg>
+    </button>
+    <button class="act-btn" id="btn-reload" title="Isi peluru">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+        <path d="M21 3v6h-6"/>
+      </svg>
+    </button>
+    <button class="act-btn" id="btn-weapon" title="Ganti senjata">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 17l13-13 3 3-13 13H4v-3z"/>
+      </svg>
+    </button>
+    <button class="act-btn" id="aim-btn" title="Bidik">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="7"/>
+        <path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>
+      </svg>
+    </button>
+    <button class="act-btn" id="btn-jump" title="Lompat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 19V5M6 11l6-6 6 6"/>
+      </svg>
+    </button>
+    <button class="act-btn" id="btn-attack" title="Tembak">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="8"/>
+        <circle cx="12" cy="12" r="2.2" fill="currentColor"/>
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+      </svg>
+    </button>
+  </div>
+
+  <div id="pause-screen">
+    <div id="pause-card">
+      <h2>GAME PAUSED</h2>
+      <div class="pause-control">
+        <label><span>Skala Carter</span><span id="carter-scale-val">1.00x</span></label>
+        <input id="carter-scale" type="range" min="0.5" max="2.5" step="0.05" value="1">
+      </div>
+      <div class="pause-control">
+        <label><span>Skala Map</span><span id="map-scale-val">1.00x</span></label>
+        <input id="map-scale" type="range" min="0.4" max="3.0" step="0.05" value="1">
+      </div>
+      <div class="pause-control">
+        <label><span>Ganti Map</span><span style="color:#94a3b8;font-size:10px">GLB/FBX</span></label>
+        <select id="pause-map-selector" style="width:100%;padding:7px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.2);background:#0f172a;color:#fff;font-size:12px;font-weight:700"></select>
+      </div>
+      <button id="btn-resume" class="p-btn">LANJUTKAN</button>
+      <div class="pause-grid">
+        <button id="btn-save-now" class="p-btn">Simpan Game</button>
+        <button id="btn-sound" class="p-btn">Suara: ON</button>
+        <button id="btn-weather" class="p-btn">Cuaca: Cerah</button>
+        <button id="btn-mission" class="p-btn">Mulai Misi</button>
+      </div>
+      <button id="btn-test-azan" class="p-btn" style="background:#15803d;color:#fff;margin-top:7px">Tes Suara Azan</button>
+      <button id="btn-restart" class="p-btn">ULANGI POSISI</button>
+      <button id="btn-exit" class="p-btn">MENU UTAMA</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/src/game.js"></script>
+</body>
+</html>
