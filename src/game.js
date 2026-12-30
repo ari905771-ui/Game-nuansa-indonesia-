@@ -23,6 +23,7 @@ import {
   WEATHER_PRESETS,
 } from "./game/world.js";
 import { createCharacterRig, normalizeMapModel } from "./game/rig.js";
+import { buildVillageExpansion, buildDistinctNpc, animateDistinctNpc, resolveVillageCollision } from "./game/village-expansion.js";
 import { createAudioEngine } from "./game/audio.js";
 import {
   saveGlbAsset,
@@ -176,6 +177,8 @@ const vehicleGroup = new THREE.Group();
 scene.add(mapGroup, vehicleGroup, player, npcGroup);
 
 let worldRefs = buildFallbackWorld(mapGroup, maxAniso);
+const villageExpansion = buildVillageExpansion(mapGroup);
+const villageColliders = villageExpansion.colliders;
 let usingCustomMap = false;
 let customMapBaseScale = 1;
 let customMapModel = null;
@@ -360,6 +363,22 @@ registerVehicle({ id: "police_jkt", type: "police", label: "Mobil Patroli POLRI"
 registerVehicle({ id: "boat_pantai", type: "boat", label: "Speedboat Pantai", x: -34, z: 132, rotY: Math.PI, obj: buildSpeedboat(maxAniso), owned: false, isBoat: true });
 registerVehicle({ id: "heli_jkt", type: "helicopter", label: "Helikopter Indonesia", x: 122, z: 36, rotY: -Math.PI / 2, obj: buildHelicopter(maxAniso), owned: false, isHeli: true });
 
+function getDynamicCollisionBoxes(excludeVehicle = null) {
+  const boxes = villageColliders.slice();
+  for (const other of vehicles) {
+    if (other === excludeVehicle || other.isHeli) continue;
+    const halfW = other.isBoat ? 1.45 : other.type === "motorcycle" ? 0.58 : other.type === "truck" ? 1.55 : 1.15;
+    const halfL = other.isBoat ? 3.0 : other.type === "motorcycle" ? 1.25 : other.type === "truck" ? 2.9 : 2.35;
+    boxes.push({
+      minX: other.group.position.x - halfW,
+      maxX: other.group.position.x + halfW,
+      minZ: other.group.position.z - halfL,
+      maxZ: other.group.position.z + halfL,
+    });
+  }
+  return boxes;
+}
+
 // Player Rig
 let playerRig = null;
 function attachFallbackPlayer() {
@@ -388,7 +407,7 @@ attachFallbackPlayer();
 const npcs = [];
 const npcSpecs = [
   { role: "villager", x: -50, z: -14, color: 0x16a34a, hp: 3 },
-  { role: "villager", x: -40, z: 22, color: 0xd97706, hp: 3 },
+  { role: "farmer", x: -40, z: 22, color: 0x9b6a2f, hp: 3 },
   { role: "villager", x: -72, z: -10, color: 0x0284c7, hp: 3 },
   { role: "citizen", x: 48, z: -12, color: 0x7c3aed, hp: 3 },
   { role: "citizen", x: 74, z: -12, color: 0xec4899, hp: 3 },
@@ -397,26 +416,27 @@ const npcSpecs = [
   { role: "police", x: 86, z: 10, hp: 5 },
   { role: "military", x: -16, z: 9, hp: 7 },
   { role: "military", x: 136, z: -36, hp: 7 },
+  { role: "farmer", x: -145, z: -68, color: 0x9b6a2f, hp: 3 },
+  { role: "villager", x: -158, z: -8, color: 0xc2410c, hp: 3 },
+  { role: "citizen", x: -183, z: 45, color: 0x0f766e, hp: 3 },
+  { role: "farmer", x: -205, z: 76, color: 0x854d0e, hp: 3 },
+  { role: "villager", x: -128, z: 58, color: 0x7c3aed, hp: 3 },
+  { role: "police", x: 156, z: 8, hp: 5 },
 ];
 
 for (let i = 0; i < npcSpecs.length; i++) {
   const s = npcSpecs[i];
-  const mesh =
-    s.role === "police"
-      ? buildPoliceNpc()
-      : s.role === "military"
-      ? buildMilitaryNpc(maxAniso)
-      : buildNpc(s.color);
+  const mesh = buildDistinctNpc({ role: s.role, color: s.color || 0x16a34a, variant: i });
   const ny = getGroundY(s.x, s.z, 0);
   mesh.position.set(s.x, ny, s.z);
-  mesh.userData = {
+  Object.assign(mesh.userData, {
     role: s.role,
     home: new THREE.Vector3(s.x, ny, s.z),
     phase: i * 1.4,
     hp: s.hp,
     maxHp: s.hp,
     shootTimer: 1.5 + Math.random() * 1.5,
-  };
+  });
   npcGroup.add(mesh);
   npcs.push(mesh);
 }
@@ -1753,8 +1773,19 @@ function tick() {
           const dirSign = vehicleSpeed >= 0 ? 1 : -1;
           const turnRate = v.type === "motorcycle" ? 1.85 : 1.45;
           v.group.rotation.y += -moveSide * dt * turnRate * dirSign;
-          v.group.position.x += Math.sin(v.group.rotation.y) * vehicleSpeed * dt;
-          v.group.position.z += Math.cos(v.group.rotation.y) * vehicleSpeed * dt;
+          const proposedVehicle = resolveVillageCollision(
+            v.group.position.x + Math.sin(v.group.rotation.y) * vehicleSpeed * dt,
+            v.group.position.z + Math.cos(v.group.rotation.y) * vehicleSpeed * dt,
+            getDynamicCollisionBoxes(v),
+            v.type === "motorcycle" ? 0.48 : v.type === "truck" ? 1.25 : 0.95
+          );
+          const blocked = Math.hypot(
+            proposedVehicle.x - (v.group.position.x + Math.sin(v.group.rotation.y) * vehicleSpeed * dt),
+            proposedVehicle.z - (v.group.position.z + Math.cos(v.group.rotation.y) * vehicleSpeed * dt)
+          ) > 0.01;
+          v.group.position.x = proposedVehicle.x;
+          v.group.position.z = proposedVehicle.z;
+          if (blocked) vehicleSpeed *= 0.28;
           for (const wg of v.obj.wheelGroups || []) {
             wg.rotation.x += vehicleSpeed * dt * (v.type === "truck" ? 1.05 : 2.1);
           }
@@ -1785,8 +1816,14 @@ function tick() {
         const norm = Math.hypot(wx, wz) || 1;
         _desired.set((wx / norm) * speed, 0, (wz / norm) * speed);
         _vel.lerp(_desired, 1 - Math.exp(-12 * dt));
-        player.position.x += _vel.x * dt;
-        player.position.z += _vel.z * dt;
+        const proposed = resolveVillageCollision(
+          player.position.x + _vel.x * dt,
+          player.position.z + _vel.z * dt,
+          getDynamicCollisionBoxes(),
+          0.48
+        );
+        player.position.x = proposed.x;
+        player.position.z = proposed.z;
 
         const targetAngle = aiming ? yaw + Math.PI : Math.atan2(_vel.x, _vel.z);
         let diff = targetAngle - player.rotation.y;
@@ -1877,6 +1914,7 @@ function tick() {
       if (!npc.visible) continue;
       const role = npc.userData.role;
       const isLaw = role === "police" || (role === "military" && wanted >= 2);
+      let npcMoving = false;
 
       if (wanted > 0 && isLaw) {
         // Chase & fire balanced tracer shots at Carter only when wanted!
@@ -1886,9 +1924,16 @@ function tick() {
         npc.rotation.y = Math.atan2(dx, dz);
         if (dist > 16 && dist < 72) {
           const step = (role === "military" ? 3.5 : 3.0) * dt;
-          npc.position.x += (dx / dist) * step;
-          npc.position.z += (dz / dist) * step;
+          const nextNpc = resolveVillageCollision(
+            npc.position.x + (dx / dist) * step,
+            npc.position.z + (dz / dist) * step,
+            villageColliders,
+            0.38
+          );
+          npc.position.x = nextNpc.x;
+          npc.position.z = nextNpc.z;
           npc.position.y = getGroundY(npc.position.x, npc.position.z, npc.position.y);
+          npcMoving = true;
         }
         npc.userData.shootTimer -= dt;
         if (dist < 30 && npc.userData.shootTimer <= 0) {
@@ -1925,9 +1970,12 @@ function tick() {
         const speedMul = wanted > 0 ? 1.8 : 1.0;
         const nx = npc.userData.home.x + Math.sin(npc.userData.phase * speedMul) * 3.0;
         const nz = npc.userData.home.z + Math.cos(npc.userData.phase * 0.78 * speedMul) * 2.2;
-        npc.position.set(nx, getGroundY(nx, nz, npc.position.y), nz);
+        const safeNpc = resolveVillageCollision(nx, nz, villageColliders, 0.38);
+        npc.position.set(safeNpc.x, getGroundY(safeNpc.x, safeNpc.z, npc.position.y), safeNpc.z);
         npc.rotation.y = Math.atan2(Math.cos(npc.userData.phase * speedMul), -Math.sin(npc.userData.phase * 0.78 * speedMul));
+        npcMoving = true;
       }
+      animateDistinctNpc(npc, dt, elapsedTime, npcMoving);
     }
 
     // Zone atmosphere crossfade (Desa vs Jakarta vs Pantai!)
