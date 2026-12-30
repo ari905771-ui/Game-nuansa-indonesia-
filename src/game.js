@@ -145,74 +145,6 @@ scene.fog = new THREE.Fog(
   WEATHER_PRESETS[0].fogFar
 );
 
-let brightnessMultiplier = Number.isFinite(Number(savedPrefs.brightnessMultiplier))
-  ? THREE.MathUtils.clamp(Number(savedPrefs.brightnessMultiplier), 0.75, 1.25)
-  : 1;
-
-const GRAPHICS_PROFILES = {
-  low: { label: "Hemat", pixelRatio: 0.9, shadows: false, shadowSize: 512 },
-  recommended: { label: "Rekomendasi", pixelRatio: 1.35, shadows: true, shadowSize: 1024 },
-  ultra: { label: "Ultra", pixelRatio: 2, shadows: true, shadowSize: 2048 },
-};
-
-function applyGraphicsProfile(profile = "recommended", persist = true) {
-  const selected = GRAPHICS_PROFILES[profile] ? profile : "recommended";
-  const config = GRAPHICS_PROFILES[selected];
-  const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-  const deviceRatio = Math.min(window.devicePixelRatio || 1, 2);
-  const ratio = selected === "ultra"
-    ? Math.min(deviceRatio, config.pixelRatio)
-    : Math.min(deviceRatio, config.pixelRatio);
-  renderer.setPixelRatio(ratio);
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = config.shadows && !isSoftwareGl;
-  sun.shadow.mapSize.setScalar(config.shadowSize);
-  sun.castShadow = config.shadows && !isSoftwareGl;
-  if (isSoftwareGl) renderer.shadowMap.enabled = false;
-  if (persist) saveSettings({ graphicsProfile: selected });
-  const selector = document.getElementById("graphics-profile");
-  if (selector) selector.value = selected;
-  return selected;
-}
-
-function applyRecommendedSettings() {
-  const cores = Number(navigator.hardwareConcurrency || 4);
-  const memory = Number(navigator.deviceMemory || 4);
-  const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-  const profile = isSoftwareGl || memory <= 3 || cores <= 4
-    ? "low"
-    : mobile || memory <= 6 || cores <= 6
-    ? "recommended"
-    : "ultra";
-  applyGraphicsProfile(profile, false);
-  brightnessMultiplier = 1;
-  const brightness = document.getElementById("visual-brightness");
-  if (brightness) brightness.value = "1";
-  saveSettings({ graphicsProfile: profile, brightnessMultiplier: 1 });
-  applyWeather(weatherIdx);
-  toast(`Pengaturan otomatis: ${GRAPHICS_PROFILES[profile].label}`);
-}
-
-const profileSelect = document.getElementById("graphics-profile");
-if (profileSelect) {
-  profileSelect.value = GRAPHICS_PROFILES[savedPrefs.graphicsProfile] ? savedPrefs.graphicsProfile : "recommended";
-  profileSelect.onchange = () => applyGraphicsProfile(profileSelect.value);
-}
-const brightnessControl = document.getElementById("visual-brightness");
-const brightnessValue = document.getElementById("visual-brightness-value");
-if (brightnessControl) {
-  brightnessControl.value = String(brightnessMultiplier);
-  if (brightnessValue) brightnessValue.textContent = brightnessMultiplier.toFixed(2) + "x";
-  brightnessControl.oninput = () => {
-    brightnessMultiplier = THREE.MathUtils.clamp(Number(brightnessControl.value), 0.75, 1.25);
-    if (brightnessValue) brightnessValue.textContent = brightnessMultiplier.toFixed(2) + "x";
-    renderer.toneMappingExposure = WEATHER_PRESETS[weatherIdx].exposure * brightnessMultiplier;
-    saveSettings({ brightnessMultiplier });
-  };
-}
-document.getElementById("btn-auto-settings")?.addEventListener("click", applyRecommendedSettings);
-applyGraphicsProfile(savedPrefs.graphicsProfile || "recommended", false);
-
 function applyWeather(index) {
   const w = WEATHER_PRESETS[index];
   sky.material.uniforms.topColor.value.setHex(w.skyTop);
@@ -229,7 +161,7 @@ function applyWeather(index) {
   hemi.color.setHex(w.hemiSky);
   hemi.groundColor.setHex(w.hemiGround);
   hemi.intensity = w.hemiIntensity;
-  renderer.toneMappingExposure = w.exposure * brightnessMultiplier;
+  renderer.toneMappingExposure = w.exposure;
 
   const btn = document.getElementById("btn-weather");
   if (btn) btn.textContent = "Cuaca: " + w.name;
