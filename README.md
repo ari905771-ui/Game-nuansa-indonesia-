@@ -69,3 +69,30 @@ npm run build
 ```
 
 Semua file custom bersifat **opsional** — jika folder masih kosong, game tetap berjalan normal memakai dunia, kendaraan, NPC, texture, dan audio prosedural bawaan.
+
+
+## Build APK Android
+
+Repository ini menggunakan Capacitor untuk membungkus build Vite menjadi aplikasi Android.
+
+### Build otomatis di GitHub Actions
+
+1. Buka tab **Actions** dan jalankan workflow **Android APK Build** (atau push perubahan ke branch `main` / `build/**`).
+2. Tunggu semua langkah selesai dengan status hijau.
+3. Unduh `app-debug.apk` dari bagian **Artifacts** pada run workflow.
+4. Untuk membuat GitHub Release otomatis, buat dan push tag versi dengan format `v*` (contoh `v1.0.0`). APK debug akan dilampirkan ke Release.
+
+### Build lokal
+
+Pastikan Node.js 22, Java 21, Android SDK, dan Android platform tools tersedia.
+
+```bash
+npm install
+npm run build
+npx cap add android   # hanya pertama kali
+npx cap sync android
+cd android
+./gradlew assembleDebug
+```
+
+APK debug berada di `android/app/build/outputs/apk/debug/app-debug.apk`. Build otomatis memeriksa keberadaan `dist/index.html` dan file APK sebelum mengunggah artifact. APK debug bukan APK release bertanda tangan untuk distribusi Play Store.
