@@ -1800,6 +1800,7 @@ function tick() {
         }
       }
 
+      resolveActorOverlaps(v.group, v.isBoat ? 1.4 : v.type === "motorcycle" ? 0.82 : 1.25);
       yaw = THREE.MathUtils.damp(yaw, v.group.rotation.y + Math.PI, Math.abs(vehicleSpeed) > 1 ? 2.4 : 0.4, dt);
       player.position.copy(v.group.position);
       vehiclePrompt.style.display = "flex";
@@ -1814,10 +1815,10 @@ function tick() {
         const rightZ = -Math.sin(yaw);
         const wx = fwdX * (-moveFwd) + rightX * moveSide;
         const wz = fwdZ * (-moveFwd) + rightZ * moveSide;
-        const speed = (isSprinting ? 8.2 : 4.6) * inputMag;
+        const speed = (isSprinting ? 8.8 : 4.9) * inputMag;
         const norm = Math.hypot(wx, wz) || 1;
         _desired.set((wx / norm) * speed, 0, (wz / norm) * speed);
-        _vel.lerp(_desired, 1 - Math.exp(-12 * dt));
+        _vel.lerp(_desired, 1 - Math.exp(-10.5 * dt));
         player.position.x += _vel.x * dt;
         player.position.z += _vel.z * dt;
         resolveActorOverlaps(player, 0.5);
@@ -1828,7 +1829,7 @@ function tick() {
         while (diff < -Math.PI) diff += Math.PI * 2;
         player.rotation.y += diff * (1 - Math.exp(-14 * dt));
       } else {
-        _vel.multiplyScalar(Math.exp(-10 * dt));
+        _vel.multiplyScalar(Math.exp(-8.8 * dt));
         if (aiming) {
           let diff = yaw + Math.PI - player.rotation.y;
           while (diff > Math.PI) diff -= Math.PI * 2;
