@@ -61,6 +61,7 @@ Update branch ini menambahkan:
 - Tiga tipe rumah 3D desa: rumah Joglo, rumah panggung, dan rumah beton.
 - Tiga blok sawah 3D dengan petak berundak, pematang, saluran irigasi, dan rumpun padi instanced.
 - Jalan kampung, lampu jalan, dan kanal kecil.
+- Distrik luar Jakarta 3D tambahan dengan boulevard, trotoar, gedung apartemen/kantor, dan deretan ruko.
 - NPC procedural dengan rig tulang sederhana dan animasi idle/jalan/kejar yang berbeda; warga, petani, polisi, dan tentara memiliki pakaian serta aksesori berbeda.
 - Collision footprint untuk rumah desa, bangunan toko, dan beberapa bangunan kota agar Carter/NPC tidak menembus objek tersebut.
 
