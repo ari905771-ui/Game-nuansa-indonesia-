@@ -258,20 +258,19 @@ const WORLD_PROP_SPECS = [
   { file: "canoa.glb", x: -128, z: 5, size: 4.2, water: true, rotY: 0.45 },
   { file: "trapiche.glb", x: -13.4, z: 62, size: 7.5, rotY: Math.PI / 2, solid: true },
   { file: "boia_rio.glb", x: 2.8, z: -48, size: 1.6, water: true },
-  { file: "capivara.glb", x: -136, z: -16, size: 1.8 },
-  { file: "garca.glb", x: -137, z: -38, size: 1.8 },
+  { file: "capivara.glb", x: -127, z: -16, size: 1.8 },
+  { file: "garca.glb", x: -138, z: -45, size: 1.8 },
   { file: "casa_simples.glb", x: -174, z: -43, size: 10, solid: true },
   { file: "casa_madeira_sul.glb", x: -164, z: 24, size: 11, solid: true },
   { file: "sede_sitio.glb", x: -194, z: -10, size: 13, solid: true },
   { file: "loja_sederhana.glb", x: -104, z: -62, size: 8.5, solid: true },
   { file: "buriti.glb", x: -147, z: -60, size: 7.2, solid: true },
   { file: "buriti.glb", x: -126, z: 48, size: 7.2, solid: true },
-  { file: "pedras.glb", x: -136, z: -15, size: 4.2, solid: true },
+  { file: "pedras.glb", x: -126, z: -14, size: 4.2, solid: true },
   { file: "arbustos.glb", x: -119, z: 60, size: 3.8 },
   { file: "horta.glb", x: -94, z: 54, size: 5.4 },
   { file: "margem_reta.glb", x: -125, z: -32, size: 5.2, rotY: Math.PI / 2 },
-  { file: "margem_canto.glb", x: -136, z: -10, size: 5.2, rotY: 0.5 },
-  { file: "agua.glb", x: -128, z: 8, size: 4.8, water: true },
+  { file: "margem_canto.glb", x: -140, z: -10, size: 5.2, rotY: 0.5 },
   { file: "areia.glb", x: -34, z: 108, size: 9.5 },
 ];
 
@@ -282,7 +281,6 @@ async function loadBundledWorldAssets() {
   worldAssetColliders = [];
   if (usingCustomMap) return;
   if (worldAssetGroup.parent !== mapGroup) mapGroup.add(worldAssetGroup);
-
   await Promise.all(WORLD_PROP_SPECS.map(async (spec) => {
     try {
       const url = `./models/world/${spec.file}`;
