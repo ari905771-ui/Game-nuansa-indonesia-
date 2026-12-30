@@ -272,6 +272,16 @@ const WORLD_PROP_SPECS = [
   { file: "margem_reta.glb", x: -125, z: -32, size: 5.2, rotY: Math.PI / 2 },
   { file: "margem_canto.glb", x: -140, z: -10, size: 5.2, rotY: 0.5 },
   { file: "areia.glb", x: -34, z: 108, size: 9.5 },
+  { file: "vehicles/carro.glb", x: 315, z: -82, size: 4.5, solid: true },
+  { file: "vehicles/taxi.glb", x: 315, z: -58, size: 4.5, solid: true },
+  { file: "vehicles/carro_eletrico.glb", x: 315, z: -34, size: 4.5, solid: true },
+  { file: "vehicles/ambulancia.glb", x: 315, z: -10, size: 4.8, solid: true },
+  { file: "vehicles/onibus.glb", x: 315, z: 16, size: 6.8, solid: true },
+  { file: "vehicles/caminhao.glb", x: 315, z: 42, size: 6.0, solid: true },
+  { file: "vehicles/caminhao_bombeiros.glb", x: 315, z: 68, size: 6.2, solid: true },
+  { file: "vehicles/caminhao_lixo.glb", x: 315, z: 94, size: 5.8, solid: true },
+  { file: "vehicles/caminhao_pipa.glb", x: 288, z: 116, size: 6.0, solid: true },
+  { file: "vehicles/bicicleta.glb", x: -105, z: -68, size: 2.2, solid: true },
 ];
 
 const worldAssetCache = new Map();
