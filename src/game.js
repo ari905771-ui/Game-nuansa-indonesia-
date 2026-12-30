@@ -22,7 +22,7 @@ import {
   WATER_LEVEL,
   WEATHER_PRESETS,
 } from "./game/world.js";
-import { createCharacterRig, normalizeMapModel } from "./game/rig.js";
+import { createCharacterRig, normalizeMapModel, applyAnimeShader } from "./game/rig.js";
 import { createAudioEngine } from "./game/audio.js";
 import {
   saveGlbAsset,
@@ -368,6 +368,7 @@ function attachFallbackPlayer() {
   built.root.userData.bones = built.bones;
   playerRig = createCharacterRig(built.root, [], 1.78, false);
   playerRig.setScaleMultiplier(carterScaleMult);
+  applyAnimeShader(playerRig.modelRoot);
   player.add(playerRig.wrapper);
   equipWeaponMesh();
 }
@@ -399,6 +400,15 @@ const npcSpecs = [
   { role: "military", x: 136, z: -36, hp: 7 },
 ];
 
+// Random civilian population across the larger Indonesian village and city.
+const npcShirtPalette = [0x0f766e, 0x2563eb, 0xdc6b20, 0x9333ea, 0x15803d, 0xbe123c, 0x475569, 0x0891b2];
+for (let i = 0; i < 18; i++) {
+  const inCity = i % 2 === 0;
+  const x = inCity ? 42 + ((i * 29) % 205) : -48 - ((i * 17) % 150);
+  const z = -68 + ((i * 31) % 137);
+  npcSpecs.push({ role: inCity ? "citizen" : "villager", x, z, color: npcShirtPalette[i % npcShirtPalette.length], hp: 3 });
+}
+
 for (let i = 0; i < npcSpecs.length; i++) {
   const s = npcSpecs[i];
   const mesh =
@@ -407,12 +417,14 @@ for (let i = 0; i < npcSpecs.length; i++) {
       : s.role === "military"
       ? buildMilitaryNpc(maxAniso)
       : buildNpc(s.color);
+  applyAnimeShader(mesh);
   const ny = getGroundY(s.x, s.z, 0);
   mesh.position.set(s.x, ny, s.z);
   mesh.userData = {
     role: s.role,
     home: new THREE.Vector3(s.x, ny, s.z),
     phase: i * 1.4,
+    animTime: i * 0.73,
     hp: s.hp,
     maxHp: s.hp,
     shootTimer: 1.5 + Math.random() * 1.5,
@@ -674,6 +686,7 @@ function applyLoadedCarter(gltf, label) {
   player.clear();
   playerRig = createCharacterRig(gltf.scene, gltf.animations || [], 1.78, true);
   playerRig.setScaleMultiplier(carterScaleMult);
+  applyAnimeShader(playerRig.modelRoot);
   player.add(playerRig.wrapper);
   equipWeaponMesh();
   if (inGameplay) {
@@ -1635,6 +1648,26 @@ let frameId = 0;
 let prevHorizSpeed = 0;
 let prevPlayerRotY = player.rotation.y;
 
+function resolveActorOverlaps(actor, radius = 0.48) {
+  const pushFrom = (other, otherRadius) => {
+    if (!other || other === actor || other.visible === false) return;
+    const dx = actor.position.x - other.position.x;
+    const dz = actor.position.z - other.position.z;
+    const minDist = radius + otherRadius;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= minDist * minDist) return;
+    const d = Math.sqrt(Math.max(d2, 0.0001));
+    const push = minDist - d;
+    actor.position.x += (dx / d) * push;
+    actor.position.z += (dz / d) * push;
+  };
+  for (const npc of npcs) pushFrom(npc, 0.48);
+  for (const vehicle of vehicles) {
+    if (vehicle.group !== actor) pushFrom(vehicle.group, vehicle.type === "motorcycle" ? 0.72 : vehicle.isBoat ? 1.6 : 1.25);
+  }
+  if (actor !== player && player.visible && !activeVehicle) pushFrom(player, 0.5);
+}
+
 function afterDraw(cb) {
   const gl = renderer.getContext();
   if (!gl || !gl.fenceSync) {
@@ -1767,6 +1800,7 @@ function tick() {
         }
       }
 
+      resolveActorOverlaps(v.group, v.isBoat ? 1.4 : v.type === "motorcycle" ? 0.82 : 1.25);
       yaw = THREE.MathUtils.damp(yaw, v.group.rotation.y + Math.PI, Math.abs(vehicleSpeed) > 1 ? 2.4 : 0.4, dt);
       player.position.copy(v.group.position);
       vehiclePrompt.style.display = "flex";
@@ -1781,12 +1815,13 @@ function tick() {
         const rightZ = -Math.sin(yaw);
         const wx = fwdX * (-moveFwd) + rightX * moveSide;
         const wz = fwdZ * (-moveFwd) + rightZ * moveSide;
-        const speed = (isSprinting ? 8.2 : 4.6) * inputMag;
+        const speed = (isSprinting ? 8.8 : 4.9) * inputMag;
         const norm = Math.hypot(wx, wz) || 1;
         _desired.set((wx / norm) * speed, 0, (wz / norm) * speed);
-        _vel.lerp(_desired, 1 - Math.exp(-12 * dt));
+        _vel.lerp(_desired, 1 - Math.exp(-10.5 * dt));
         player.position.x += _vel.x * dt;
         player.position.z += _vel.z * dt;
+        resolveActorOverlaps(player, 0.5);
 
         const targetAngle = aiming ? yaw + Math.PI : Math.atan2(_vel.x, _vel.z);
         let diff = targetAngle - player.rotation.y;
@@ -1794,7 +1829,7 @@ function tick() {
         while (diff < -Math.PI) diff += Math.PI * 2;
         player.rotation.y += diff * (1 - Math.exp(-14 * dt));
       } else {
-        _vel.multiplyScalar(Math.exp(-10 * dt));
+        _vel.multiplyScalar(Math.exp(-8.8 * dt));
         if (aiming) {
           let diff = yaw + Math.PI - player.rotation.y;
           while (diff > Math.PI) diff -= Math.PI * 2;
@@ -1876,6 +1911,18 @@ function tick() {
     for (const npc of npcs) {
       if (!npc.visible) continue;
       const role = npc.userData.role;
+      npc.userData.animTime = (npc.userData.animTime || 0) + dt * (wanted > 0 && (role === "police" || role === "military") ? 7.2 : 3.6);
+      const parts = npc.userData.animationParts;
+      if (parts) {
+        const gait = Math.sin(npc.userData.animTime);
+        parts.legs[0].rotation.x = gait * 0.28;
+        parts.legs[1].rotation.x = -gait * 0.28;
+        parts.arms[0].rotation.x = -gait * 0.18;
+        parts.arms[1].rotation.x = gait * 0.18;
+        parts.body.position.y = 1.18 + Math.abs(gait) * 0.018;
+      } else {
+        npc.rotation.z = Math.sin(npc.userData.animTime * 1.7) * 0.012;
+      }
       const isLaw = role === "police" || (role === "military" && wanted >= 2);
 
       if (wanted > 0 && isLaw) {
@@ -1888,6 +1935,7 @@ function tick() {
           const step = (role === "military" ? 3.5 : 3.0) * dt;
           npc.position.x += (dx / dist) * step;
           npc.position.z += (dz / dist) * step;
+          resolveActorOverlaps(npc, 0.46);
           npc.position.y = getGroundY(npc.position.x, npc.position.z, npc.position.y);
         }
         npc.userData.shootTimer -= dt;
@@ -1926,6 +1974,7 @@ function tick() {
         const nx = npc.userData.home.x + Math.sin(npc.userData.phase * speedMul) * 3.0;
         const nz = npc.userData.home.z + Math.cos(npc.userData.phase * 0.78 * speedMul) * 2.2;
         npc.position.set(nx, getGroundY(nx, nz, npc.position.y), nz);
+        resolveActorOverlaps(npc, 0.46);
         npc.rotation.y = Math.atan2(Math.cos(npc.userData.phase * speedMul), -Math.sin(npc.userData.phase * 0.78 * speedMul));
       }
     }
