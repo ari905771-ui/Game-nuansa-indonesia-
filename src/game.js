@@ -1926,7 +1926,7 @@ function tick() {
         parts.arms[1].rotation.x = gait * 0.18;
         parts.body.position.y = 1.18 + Math.abs(gait) * 0.018;
       } else {
-        npc.position.y += Math.sin(npc.userData.animTime * 2) * 0.0015;
+        npc.rotation.z = Math.sin(npc.userData.animTime * 1.7) * 0.012;
       }
       const isLaw = role === "police" || (role === "military" && wanted >= 2);
 
