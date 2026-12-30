@@ -235,7 +235,75 @@ export function buildVillageExpansion(mapGroup) {
   }
   colliders.push({ minX: 138, maxX: 158, minZ: -58, maxZ: -38 }); // Monas base
 
-  return { colliders, village };
+  // New outer Jakarta district: apartments, offices, shop houses, sidewalks and a new boulevard.
+  const city = new THREE.Group();
+  city.name = "JAKARTA_OUTER_DISTRICT";
+  mapGroup.add(city);
+  const asphalt = makeMat(0x424b55, 0.96);
+  const sidewalk = makeMat(0xb8bec4, 0.9);
+  const glassFacade = [
+    makeMat(0x58768d, 0.28, 0.48),
+    makeMat(0x7f929d, 0.34, 0.34),
+    makeMat(0x8c806f, 0.62, 0.16),
+  ];
+  const districtRoad = new THREE.Mesh(new THREE.PlaneGeometry(15, 210), asphalt);
+  districtRoad.rotation.x = -Math.PI / 2;
+  districtRoad.position.set(238, 0.055, 0);
+  districtRoad.receiveShadow = true;
+  city.add(districtRoad);
+  for (const side of [-1, 1]) {
+    const walk = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 210), sidewalk);
+    walk.rotation.x = -Math.PI / 2;
+    walk.position.set(238 + side * 9.1, 0.09, 0);
+    walk.receiveShadow = true;
+    city.add(walk);
+  }
+
+  const districtBuildings = [
+    [214, -104, 18, 28, 17], [258, -100, 20, 38, 18],
+    [214, -62, 16, 34, 15], [258, -52, 18, 31, 16],
+    [214, -12, 19, 46, 18], [258, 2, 20, 42, 18],
+    [214, 48, 17, 32, 16], [258, 58, 18, 37, 16],
+    [214, 96, 18, 25, 16], [258, 100, 17, 29, 16],
+  ];
+  districtBuildings.forEach(([x, z, w, h, d], i) => {
+    const building = new THREE.Group();
+    building.position.set(x, getTerrainHeight(x, z), z);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glassFacade[i % glassFacade.length]);
+    body.position.y = h / 2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    building.add(body);
+    const podium = new THREE.Mesh(new THREE.BoxGeometry(w + 1.2, 2.4, d + 1.2), makeMat(0x9ca3af));
+    podium.position.y = 1.2;
+    podium.castShadow = true;
+    building.add(podium);
+    for (let floor = 1; floor < Math.floor(h / 3.2); floor++) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.075, d + 0.08), makeMat(0xd4dce2, 0.45, 0.25));
+      band.position.y = floor * 3.2;
+      building.add(band);
+    }
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, 0.8, d * 0.72), makeMat(0x303b48, 0.58, 0.22));
+    roof.position.y = h + 0.35;
+    building.add(roof);
+    city.add(building);
+    colliders.push({ minX: x - w / 2 - 0.6, maxX: x + w / 2 + 0.6, minZ: z - d / 2 - 0.6, maxZ: z + d / 2 + 0.6 });
+  });
+
+  // Ground-level shop rows make the district feel like a lived-in Indonesian city.
+  for (let i = 0; i < 4; i++) {
+    const x = 226 + i * 8.2;
+    const z = 82;
+    const shop = new THREE.Group();
+    shop.position.set(x, 0, z);
+    addBox(shop, "ruko_body", [7.2, 5.4, 9], makeMat([0xf1e5d1, 0xe2e8f0, 0xf3d5b5, 0xd7e8df][i]), [0, 2.7, 0]);
+    addBox(shop, "ruko_storefront", [5.8, 2.3, 0.12], makeMat(0x39566b, 0.28, 0.35), [0, 1.7, 4.56], false);
+    addBox(shop, "ruko_sign", [5.8, 0.7, 0.16], makeMat([0xdc2626, 0x2563eb, 0x15803d, 0xd97706][i]), [0, 4.3, 4.58]);
+    city.add(shop);
+    colliders.push({ minX: x - 3.8, maxX: x + 3.8, minZ: z - 4.8, maxZ: z + 4.8 });
+  }
+
+  return { colliders, village, city };
 }
 
 // Procedural, rigged NPCs: each role gets distinct clothing, silhouette and accessories.
