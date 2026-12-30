@@ -713,68 +713,146 @@ export function buildCityCar({ colorHex = 0x2563eb, isPolice = false, isTaxi = f
   return { group: car, chassis, wheelGroups, frontSteerGroups, sirenLeft, sirenRight };
 }
 
-export function buildMotorcycle(colorHex = 0xdc2626) {
+export function buildMotorcycle(colorHex = 0xdc2626, style = "sport") {
   const bike = new THREE.Group();
+  const isScooter = style === "scooter";
+  const isTrail = style === "dirt";
   const paint = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.28, metalness: 0.55 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.65, metalness: 0.55 });
   const chrome = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.22, metalness: 0.88 });
+  const rubber = new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.88 });
+  const alloy = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.32, metalness: 0.82 });
+  const signal = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x7c2d12, emissiveIntensity: 0.35 });
+  const tailLamp = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.8 });
   const hlMat = new THREE.MeshStandardMaterial({ color: 0xfff8d6, emissive: 0xffe49c, emissiveIntensity: 0.9 });
-
   const chassis = new THREE.Group();
   bike.add(chassis);
+  const wheelRadius = isTrail ? 0.36 : isScooter ? 0.27 : 0.31;
+  const frontZ = isScooter ? 0.72 : 0.78;
+  const rearZ = isScooter ? -0.72 : -0.78;
 
-  const tank = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.92), paint);
-  tank.position.set(0, 0.86, 0.14);
+  const addRod = (parent, start, end, radius, material, segments = 8) => {
+    const a = new THREE.Vector3(...start);
+    const b = new THREE.Vector3(...end);
+    const dir = b.clone().sub(a);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, dir.length(), segments), material);
+    rod.position.copy(a).add(b).multiplyScalar(0.5);
+    rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    rod.castShadow = true;
+    parent.add(rod);
+    return rod;
+  };
+
+  const tank = new THREE.Mesh(isScooter ? new THREE.BoxGeometry(0.42, 0.58, 0.5) : new THREE.BoxGeometry(0.38, 0.36, 0.92), paint);
+  tank.position.set(0, isScooter ? 0.83 : 0.86, isScooter ? 0.12 : 0.14);
   tank.castShadow = true;
   chassis.add(tank);
-
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.72), dark);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, isTrail ? 0.88 : 0.72), dark);
   seat.position.set(0, 0.78, -0.44);
   chassis.add(seat);
-
-  const fairing = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.56), paint);
-  fairing.position.set(0, 0.88, 0.66);
-  fairing.rotation.x = 0.28;
+  const fairing = new THREE.Mesh(isScooter ? new THREE.BoxGeometry(0.48, 0.72, 0.38) : new THREE.BoxGeometry(0.42, 0.44, 0.56), paint);
+  fairing.position.set(0, isScooter ? 0.78 : 0.88, isScooter ? 0.58 : 0.66);
+  fairing.rotation.x = isScooter ? -0.12 : 0.28;
+  fairing.castShadow = true;
   chassis.add(fairing);
 
-  const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), hlMat);
+  if (isScooter) {
+    const footboard = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.72), dark);
+    footboard.position.set(0, 0.43, -0.02);
+    chassis.add(footboard);
+    const apron = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.52, 0.2), paint);
+    apron.position.set(0, 0.65, 0.62);
+    chassis.add(apron);
+  }
+
+  const headlight = new THREE.Mesh(new THREE.SphereGeometry(isScooter ? 0.13 : 0.11, 12, 10), hlMat);
   headlight.position.set(0, 0.92, 0.95);
   chassis.add(headlight);
-
-  const engine = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.56), dark);
+  const engine = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.38, 0.56), dark);
   engine.position.set(0, 0.48, 0.05);
+  engine.castShadow = true;
   chassis.add(engine);
+  for (let i = 0; i < 5; i++) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.035, 0.34), alloy);
+    fin.position.set(0, 0.38 + i * 0.065, 0.02);
+    chassis.add(fin);
+  }
 
-  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.95, 8), chrome);
+  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.95, 10), chrome);
   exhaust.rotation.x = Math.PI / 2 - 0.18;
   exhaust.position.set(0.22, 0.46, -0.46);
   chassis.add(exhaust);
+  addRod(chassis, [-0.16, 0.48, -0.58], [-0.12, 0.78, 0.42], 0.055, chrome);
+  addRod(chassis, [0.16, 0.48, -0.58], [0.12, 0.78, 0.42], 0.055, chrome);
+  addRod(chassis, [-0.12, 0.42, -0.62], [-0.12, 0.78, -0.42], 0.045, alloy);
+  addRod(chassis, [0.12, 0.42, -0.62], [0.12, 0.78, -0.42], 0.045, alloy);
+  for (const sx of [-0.12, 0.12]) {
+    addRod(chassis, [sx, 1.02, 0.48], [sx, wheelRadius + 0.06, frontZ], 0.045, chrome);
+    const forkGuard = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.42, 8), paint);
+    forkGuard.position.set(sx, 0.84, 0.58);
+    forkGuard.rotation.x = -0.18;
+    chassis.add(forkGuard);
+  }
 
-  // Handlebars
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.76, 8), chrome);
+  const frontGuard = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 8), paint);
+  frontGuard.scale.set(0.62, 0.12, 0.72);
+  frontGuard.position.set(0, wheelRadius + 0.32, frontZ);
+  chassis.add(frontGuard);
+  const rearGuard = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.1, 0.7), paint);
+  rearGuard.position.set(0, 0.72, -0.86);
+  chassis.add(rearGuard);
+  for (const sx of [-0.32, 0.32]) {
+    addRod(chassis, [sx * 0.55, 1.14, 0.48], [sx, 1.32, 0.72], 0.025, chrome);
+    const mirror = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), dark);
+    mirror.scale.set(1.35, 0.72, 0.3);
+    mirror.position.set(sx, 1.32, 0.72);
+    chassis.add(mirror);
+    const blinker = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), signal);
+    blinker.position.set(sx * 0.92, 0.86, 0.88);
+    chassis.add(blinker);
+  }
+  const rearLight = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.08), tailLamp);
+  rearLight.position.set(0, 0.91, -0.91);
+  chassis.add(rearLight);
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.76, 10), chrome);
   bar.rotation.z = Math.PI / 2;
-  bar.position.set(0, 1.16, 0.58);
+  bar.position.set(0, isTrail ? 1.24 : 1.16, 0.58);
   chassis.add(bar);
 
   const wheelGroups = [];
   const frontSteerGroups = [];
-  for (const wp of [
-    { z: 0.78, front: true },
-    { z: -0.78, front: false },
-  ]) {
+  for (const wp of [{ z: frontZ, front: true }, { z: rearZ, front: false }]) {
     const kn = new THREE.Group();
-    kn.position.set(0, 0.36, wp.z);
+    kn.position.set(0, wheelRadius + 0.05, wp.z);
     bike.add(kn);
     if (wp.front) frontSteerGroups.push(kn);
     const spin = new THREE.Group();
     kn.add(spin);
     wheelGroups.push(spin);
-    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.095, 10, 18), dark);
+    const tire = new THREE.Mesh(new THREE.TorusGeometry(wheelRadius, isTrail ? 0.105 : 0.09, 12, 24), rubber);
     tire.rotation.y = Math.PI / 2;
     tire.castShadow = true;
     spin.add(tire);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(wheelRadius * 0.72, 0.026, 8, 20), alloy);
+    rim.rotation.y = Math.PI / 2;
+    spin.add(rim);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.16, 12), chrome);
+    hub.rotation.z = Math.PI / 2;
+    spin.add(hub);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius * 0.42, wheelRadius * 0.42, 0.035, 20), alloy);
+    disc.rotation.z = Math.PI / 2;
+    disc.position.x = 0.095;
+    spin.add(disc);
+    for (let spoke = 0; spoke < 8; spoke++) {
+      const a = (spoke / 8) * Math.PI * 2;
+      addRod(spin, [0, 0, 0], [0, Math.cos(a) * wheelRadius * 0.68, Math.sin(a) * wheelRadius * 0.68], 0.009, chrome, 5);
+    }
   }
-
+  addRod(bike, [0.16, 0.4, -0.4], [0.2, 0.05, -0.25], 0.025, chrome, 6);
+  const chain = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.018, 5, 24), dark);
+  chain.scale.set(1, 0.7, 1.8);
+  chain.position.set(0.18, 0.4, -0.48);
+  bike.add(chain);
   return { group: bike, chassis, wheelGroups, frontSteerGroups };
 }
 

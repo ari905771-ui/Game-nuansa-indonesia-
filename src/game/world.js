@@ -20,6 +20,27 @@ import {
 // South (z > 105): PANTAI & LAUT 3D (Dermaga + Perahu)
 export const WATER_LEVEL = -0.35;
 
+const VILLAGE_STREAM_POINTS = [
+  [-158, -76], [-140, -60], [-132, -38], [-140, -16],
+  [-132, 8], [-116, 28], [-94, 46], [-66, 58], [-38, 70], [-18, 78],
+];
+
+function distanceToPolyline(x, z, points) {
+  let best = Infinity;
+  for (let i = 0; i < points.length - 1; i++) {
+    const [ax, az] = points[i];
+    const [bx, bz] = points[i + 1];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const len2 = dx * dx + dz * dz || 1;
+    const t = THREE.MathUtils.clamp(((x - ax) * dx + (z - az) * dz) / len2, 0, 1);
+    const px = ax + dx * t;
+    const pz = az + dz * t;
+    best = Math.min(best, Math.hypot(x - px, z - pz));
+  }
+  return best;
+}
+
 export function getZoneAt(x, z) {
   if (z > 145) return "laut";
   if (z > 102) return "pantai";
@@ -47,6 +68,15 @@ export function getTerrainHeight(x, z) {
   if (Math.abs(x) < 12 && z < 118) {
     const bank = THREE.MathUtils.smoothstep(Math.abs(x), 8, 12);
     return THREE.MathUtils.lerp(-2.2, 0.0, bank);
+  }
+
+  // Small winding irrigation stream through the village and rice fields.
+  const streamDistance = distanceToPolyline(x, z, VILLAGE_STREAM_POINTS);
+  if (streamDistance < 2.6) {
+    return THREE.MathUtils.lerp(-0.58, -0.35, streamDistance / 2.6);
+  }
+  if (streamDistance < 5.8) {
+    return THREE.MathUtils.lerp(-0.35, 0, THREE.MathUtils.smoothstep(streamDistance, 2.6, 5.8));
   }
 
   // Southern sandy beach & ocean drop-off
@@ -414,7 +444,7 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
   const wavingFlags = [];
 
   // 1. Massive 640x520 terrain mesh (Desa West, River Center, Jakarta East, Beach South)
-  const terrainGeo = new THREE.PlaneGeometry(960, 760, 192, 152);
+  const terrainGeo = new THREE.PlaneGeometry(960, 760, 384, 304);
   terrainGeo.rotateX(-Math.PI / 2);
   const pos = terrainGeo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
@@ -456,26 +486,117 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
   terrain.receiveShadow = true;
   mapGroup.add(terrain);
 
-  // 2. Animated 3D Water (River between Desa & Jakarta + Ocean along southern Beach!)
+  // 2. Animated 3D water: central river, winding village stream, shallow coast and deep ocean.
+  const waterUniforms = { time: { value: 0 } };
+  const attachWaveShader = (material, amplitude = 0.045) => {
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uWaterTime = waterUniforms.time;
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <common>",
+        "#include <common>\nuniform float uWaterTime;"
+      );
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+         transformed.z += sin(position.x * 0.42 + uWaterTime * 1.55) * ${amplitude.toFixed(3)};
+         transformed.z += cos(position.y * 0.31 - uWaterTime * 1.12) * ${(amplitude * 0.55).toFixed(3)};`
+      );
+    };
+    material.customProgramCacheKey = () => "indonesia-ripple-water-v1-" + amplitude.toFixed(3);
+  };
+
   const waterMat = new THREE.MeshStandardMaterial({
     map: waterTex,
-    color: 0x2a95b5,
-    roughness: 0.14,
-    metalness: 0.42,
+    color: 0x167f9e,
+    roughness: 0.18,
+    metalness: 0.32,
     transparent: true,
-    opacity: 0.88,
+    opacity: 0.94,
+    side: THREE.DoubleSide,
   });
-  const riverMesh = new THREE.Mesh(new THREE.PlaneGeometry(24, 240, 2, 16), waterMat);
+  attachWaveShader(waterMat, 0.055);
+  const shallowWaterMat = waterMat.clone();
+  shallowWaterMat.color.setHex(0x55c4ce);
+  shallowWaterMat.roughness = 0.28;
+  shallowWaterMat.metalness = 0.12;
+  attachWaveShader(shallowWaterMat, 0.025);
+
+  const riverMesh = new THREE.Mesh(new THREE.PlaneGeometry(24, 240, 48, 192), waterMat);
   riverMesh.rotation.x = -Math.PI / 2;
   riverMesh.position.set(0, WATER_LEVEL, -2);
   riverMesh.receiveShadow = true;
   mapGroup.add(riverMesh);
 
-  const oceanMesh = new THREE.Mesh(new THREE.PlaneGeometry(660, 240, 8, 8), waterMat);
+  const streamCurve = new THREE.CatmullRomCurve3(
+    VILLAGE_STREAM_POINTS.map(([x, z]) => new THREE.Vector3(x, WATER_LEVEL + 0.025, z)),
+    false, "catmullrom", 0.22
+  );
+  const streamSamples = streamCurve.getPoints(180);
+  const streamPositions = [];
+  const streamUvs = [];
+  const streamIndices = [];
+  for (let i = 0; i < streamSamples.length; i++) {
+    const t = i / (streamSamples.length - 1);
+    const tangent = streamCurve.getTangentAt(t).normalize();
+    const side = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+    const width = 1.72 + Math.sin(t * Math.PI * 7) * 0.16;
+    const p = streamSamples[i];
+    streamPositions.push(p.x + side.x * width, p.y, p.z + side.z * width);
+    streamPositions.push(p.x - side.x * width, p.y, p.z - side.z * width);
+    streamUvs.push(0, t * 18, 1, t * 18);
+    if (i < streamSamples.length - 1) {
+      const n = i * 2;
+      streamIndices.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
+    }
+  }
+  const streamGeometry = new THREE.BufferGeometry();
+  streamGeometry.setAttribute("position", new THREE.Float32BufferAttribute(streamPositions, 3));
+  streamGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(streamUvs, 2));
+  streamGeometry.setIndex(streamIndices);
+  streamGeometry.computeVertexNormals();
+  const villageStream = new THREE.Mesh(streamGeometry, shallowWaterMat);
+  villageStream.name = "VillageIrrigationStream";
+  villageStream.receiveShadow = true;
+  mapGroup.add(villageStream);
+
+  const bankMat = new THREE.MeshStandardMaterial({ color: 0x75664d, roughness: 0.96 });
+  for (const sideSign of [-1, 1]) {
+    const bankPoints = streamSamples.map((p, i) => {
+      const tangent = streamCurve.getTangentAt(i / (streamSamples.length - 1)).normalize();
+      const side = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+      return p.clone().addScaledVector(side, sideSign * 2.25).setY(-0.02);
+    });
+    const bankCurve = new THREE.CatmullRomCurve3(bankPoints);
+    const bank = new THREE.Mesh(new THREE.TubeGeometry(bankCurve, 180, 0.18, 6, false), bankMat);
+    bank.receiveShadow = true;
+    mapGroup.add(bank);
+  }
+
+  const shallowCoast = new THREE.Mesh(new THREE.PlaneGeometry(660, 40, 80, 16), shallowWaterMat);
+  shallowCoast.rotation.x = -Math.PI / 2;
+  shallowCoast.position.set(0, WATER_LEVEL + 0.015, 130);
+  shallowCoast.receiveShadow = true;
+  mapGroup.add(shallowCoast);
+
+  const oceanMesh = new THREE.Mesh(new THREE.PlaneGeometry(660, 208, 80, 52), waterMat);
   oceanMesh.rotation.x = -Math.PI / 2;
-  oceanMesh.position.set(0, WATER_LEVEL, 238);
+  oceanMesh.position.set(0, WATER_LEVEL, 254);
   oceanMesh.receiveShadow = true;
   mapGroup.add(oceanMesh);
+
+  const foamMat = new THREE.MeshBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.7 });
+  const shoreFoam = new THREE.Group();
+  for (let band = 0; band < 3; band++) {
+    const points = [];
+    for (let i = 0; i <= 48; i++) {
+      const x = -320 + (i / 48) * 640;
+      const z = 111.5 + band * 1.35 + Math.sin(x * 0.035 + band) * (0.65 + band * 0.12);
+      points.push(new THREE.Vector3(x, WATER_LEVEL + 0.075 + band * 0.008, z));
+    }
+    const curve = new THREE.CatmullRomCurve3(points);
+    shoreFoam.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 160, 0.075, 5, false), foamMat));
+  }
+  mapGroup.add(shoreFoam);
 
   // 3. Roads (Main Desa↔Jakarta Highway + Jakarta Sudirman/Thamrin Boulevard)
   const roadMat = new THREE.MeshStandardMaterial({
@@ -811,5 +932,5 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
   tuftInst.computeBoundingSphere();
   mapGroup.add(tuftInst);
 
-  return { waterTex, wavingFlags, flagTex, emblemTex };
+  return { waterTex, waterUniforms, shoreFoam, wavingFlags, flagTex, emblemTex };
 }
