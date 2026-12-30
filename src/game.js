@@ -363,6 +363,22 @@ registerVehicle({ id: "police_jkt", type: "police", label: "Mobil Patroli POLRI"
 registerVehicle({ id: "boat_pantai", type: "boat", label: "Speedboat Pantai", x: -34, z: 132, rotY: Math.PI, obj: buildSpeedboat(maxAniso), owned: false, isBoat: true });
 registerVehicle({ id: "heli_jkt", type: "helicopter", label: "Helikopter Indonesia", x: 122, z: 36, rotY: -Math.PI / 2, obj: buildHelicopter(maxAniso), owned: false, isHeli: true });
 
+function getDynamicCollisionBoxes(excludeVehicle = null) {
+  const boxes = villageColliders.slice();
+  for (const other of vehicles) {
+    if (other === excludeVehicle || other.isHeli) continue;
+    const halfW = other.isBoat ? 1.45 : other.type === "motorcycle" ? 0.58 : other.type === "truck" ? 1.55 : 1.15;
+    const halfL = other.isBoat ? 3.0 : other.type === "motorcycle" ? 1.25 : other.type === "truck" ? 2.9 : 2.35;
+    boxes.push({
+      minX: other.group.position.x - halfW,
+      maxX: other.group.position.x + halfW,
+      minZ: other.group.position.z - halfL,
+      maxZ: other.group.position.z + halfL,
+    });
+  }
+  return boxes;
+}
+
 // Player Rig
 let playerRig = null;
 function attachFallbackPlayer() {
@@ -1757,8 +1773,19 @@ function tick() {
           const dirSign = vehicleSpeed >= 0 ? 1 : -1;
           const turnRate = v.type === "motorcycle" ? 1.85 : 1.45;
           v.group.rotation.y += -moveSide * dt * turnRate * dirSign;
-          v.group.position.x += Math.sin(v.group.rotation.y) * vehicleSpeed * dt;
-          v.group.position.z += Math.cos(v.group.rotation.y) * vehicleSpeed * dt;
+          const proposedVehicle = resolveVillageCollision(
+            v.group.position.x + Math.sin(v.group.rotation.y) * vehicleSpeed * dt,
+            v.group.position.z + Math.cos(v.group.rotation.y) * vehicleSpeed * dt,
+            getDynamicCollisionBoxes(v),
+            v.type === "motorcycle" ? 0.48 : v.type === "truck" ? 1.25 : 0.95
+          );
+          const blocked = Math.hypot(
+            proposedVehicle.x - (v.group.position.x + Math.sin(v.group.rotation.y) * vehicleSpeed * dt),
+            proposedVehicle.z - (v.group.position.z + Math.cos(v.group.rotation.y) * vehicleSpeed * dt)
+          ) > 0.01;
+          v.group.position.x = proposedVehicle.x;
+          v.group.position.z = proposedVehicle.z;
+          if (blocked) vehicleSpeed *= 0.28;
           for (const wg of v.obj.wheelGroups || []) {
             wg.rotation.x += vehicleSpeed * dt * (v.type === "truck" ? 1.05 : 2.1);
           }
@@ -1792,7 +1819,7 @@ function tick() {
         const proposed = resolveVillageCollision(
           player.position.x + _vel.x * dt,
           player.position.z + _vel.z * dt,
-          villageColliders,
+          getDynamicCollisionBoxes(),
           0.48
         );
         player.position.x = proposed.x;
