@@ -346,6 +346,13 @@ canvas{display:block}
 .pause-control label{display:flex;justify-content:space-between;margin-bottom:3px;font-weight:700}
 .pause-control input[type="range"]{width:100%;accent-color:#38bdf8}
 .pause-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
+
+.visual-settings{margin:9px 0;padding:9px 10px;border-radius:8px;background:rgba(255,255,255,0.06);font-size:12px;color:#e2e8f0}
+.visual-settings label{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;font-weight:700}
+.visual-settings select{width:100%;padding:8px;border-radius:7px;border:1px solid rgba(255,255,255,.2);background:#0f172a;color:#fff;font-size:12px;font-weight:700}
+.visual-settings input[type="range"]{width:100%;accent-color:#38bdf8}
+#btn-auto-settings{background:linear-gradient(90deg,#0f766e,#0e7490);color:#fff;margin-top:7px}
+
 #pause-card .p-btn{
   display:block;width:100%;padding:10px 8px;border:0;border-radius:8px;
   font-size:12px;font-weight:800;cursor:pointer;
@@ -599,6 +606,20 @@ canvas{display:block}
         <label><span>Skala Map</span><span id="map-scale-val">1.00x</span></label>
         <input id="map-scale" type="range" min="0.4" max="3.0" step="0.05" value="1">
       </div>
+      <div class="visual-settings">
+        <label for="graphics-profile"><span>Kualitas Grafis</span><span>3 preset</span></label>
+        <select id="graphics-profile">
+          <option value="low">Hemat • HP ringan</option>
+          <option value="recommended">Rekomendasi • Seimbang</option>
+          <option value="ultra">Ultra • Perangkat kuat</option>
+        </select>
+      </div>
+      <div class="visual-settings">
+        <label for="visual-brightness"><span>Kecerahan / Warna</span><span id="visual-brightness-value">1.00x</span></label>
+        <input id="visual-brightness" type="range" min="0.75" max="1.25" step="0.01" value="1">
+        <div style="font-size:10px;color:#94a3b8;margin-top:3px">Warna natural tanpa lapisan kuning berlebihan.</div>
+      </div>
+      <button id="btn-auto-settings" class="p-btn">⚙ REKOMENDASI OTOMATIS (1 LANGKAH)</button>
       <div class="pause-control">
         <label><span>Ganti Map</span><span style="color:#94a3b8;font-size:10px">GLB/FBX</span></label>
         <select id="pause-map-selector" style="width:100%;padding:7px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.2);background:#0f172a;color:#fff;font-size:12px;font-weight:700"></select>
