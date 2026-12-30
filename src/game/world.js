@@ -465,6 +465,9 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
     } else if (Math.abs(vx) < 13 && vz < 118) {
       // Riverbank mud/sand
       cTmp.setHex(0x9a8f6f);
+    } else if (distanceToPolyline(vx, vz, VILLAGE_STREAM_POINTS) < 5.8) {
+      // Damp earth around the village irrigation stream
+      cTmp.setHex(0x857b5c);
     } else if (h > 10) {
       cTmp.setHex(0xa8a484);
     } else {
@@ -488,7 +491,7 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
 
   // 2. Animated 3D water: central river, winding village stream, shallow coast and deep ocean.
   const waterUniforms = { time: { value: 0 } };
-  const attachWaveShader = (material, amplitude = 0.045) => {
+  const attachWaveShader = (material, amplitude = 0.045, axis = "z") => {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uWaterTime = waterUniforms.time;
       shader.vertexShader = shader.vertexShader.replace(
@@ -497,12 +500,12 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
       );
       shader.vertexShader = shader.vertexShader.replace(
         "#include <begin_vertex>",
-        `#include <begin_vertex>
-         transformed.z += sin(position.x * 0.42 + uWaterTime * 1.55) * ${amplitude.toFixed(3)};
-         transformed.z += cos(position.y * 0.31 - uWaterTime * 1.12) * ${(amplitude * 0.55).toFixed(3)};`
+`#include <begin_vertex>
+         transformed.${axis} += sin(position.x * 0.42 + uWaterTime * 1.55) * ${amplitude.toFixed(3)};
+         transformed.${axis} += cos(position.y * 0.31 - uWaterTime * 1.12) * ${(amplitude * 0.55).toFixed(3)};`
       );
     };
-    material.customProgramCacheKey = () => "indonesia-ripple-water-v1-" + amplitude.toFixed(3);
+    material.customProgramCacheKey = () => "indonesia-ripple-water-v1-" + axis + "-" + amplitude.toFixed(3);
   };
 
   const waterMat = new THREE.MeshStandardMaterial({
@@ -520,6 +523,8 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
   shallowWaterMat.roughness = 0.28;
   shallowWaterMat.metalness = 0.12;
   attachWaveShader(shallowWaterMat, 0.025);
+  const streamWaterMat = shallowWaterMat.clone();
+  attachWaveShader(streamWaterMat, 0.035, "y");
 
   const riverMesh = new THREE.Mesh(new THREE.PlaneGeometry(24, 240, 48, 192), waterMat);
   riverMesh.rotation.x = -Math.PI / 2;
@@ -554,7 +559,7 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
   streamGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(streamUvs, 2));
   streamGeometry.setIndex(streamIndices);
   streamGeometry.computeVertexNormals();
-  const villageStream = new THREE.Mesh(streamGeometry, shallowWaterMat);
+  const villageStream = new THREE.Mesh(streamGeometry, streamWaterMat);
   villageStream.name = "VillageIrrigationStream";
   villageStream.receiveShadow = true;
   mapGroup.add(villageStream);
@@ -590,7 +595,7 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
     const points = [];
     for (let i = 0; i <= 48; i++) {
       const x = -320 + (i / 48) * 640;
-      const z = 111.5 + band * 1.35 + Math.sin(x * 0.035 + band) * (0.65 + band * 0.12);
+      const z = 119.5 + band * 1.35 + Math.sin(x * 0.035 + band) * (0.65 + band * 0.12);
       points.push(new THREE.Vector3(x, WATER_LEVEL + 0.075 + band * 0.008, z));
     }
     const curve = new THREE.CatmullRomCurve3(points);
