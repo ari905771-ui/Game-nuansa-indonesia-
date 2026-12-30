@@ -536,17 +536,21 @@ export function buildNpc(colorHex) {
   body.castShadow = true;
   npc.add(body);
 
+  const legs = [];
+  const arms = [];
   for (const sx of [-0.11, 0.11]) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.065, 0.85, 8), pants);
     leg.position.set(sx, 0.43, 0);
     leg.castShadow = true;
     npc.add(leg);
+    legs.push(leg);
   }
   for (const sx of [-0.27, 0.27]) {
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.048, 0.56, 8), shirt);
     arm.position.set(sx, 1.16, 0);
     arm.castShadow = true;
     npc.add(arm);
+    arms.push(arm);
   }
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), skin);
@@ -557,6 +561,7 @@ export function buildNpc(colorHex) {
   const cap = new THREE.Mesh(new THREE.SphereGeometry(0.156, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), hair);
   cap.position.y = 1.64;
   npc.add(cap);
+  npc.userData.animationParts = { legs, arms, body, head };
 
   return npc;
 }
