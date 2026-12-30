@@ -15,6 +15,11 @@ on:
 permissions:
   contents: write
 
+# Keep the active build; replace only an older pending build for the same ref.
+concurrency:
+  group: android-apk-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-apk:
     name: Build and verify Android APK
