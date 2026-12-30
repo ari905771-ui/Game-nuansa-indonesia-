@@ -85,6 +85,21 @@ const isSoftwareGl = (() => {
 
 // Audio engine (Web Audio procedural SFX + ambient Desa/Jakarta/Pantai + Loading screen groove!)
 const savedPrefs = loadSettings();
+const detectGraphicsProfile = () => {
+  const cores = Number(navigator.hardwareConcurrency || 4);
+  const memory = Number(navigator.deviceMemory || 4);
+  const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+  if (isSoftwareGl || memory <= 3 || cores <= 4) return "low";
+  if (mobile || memory <= 6 || cores <= 6) return "balanced";
+  return "high";
+};
+const GRAPHICS_PROFILES = {
+  low: { label: "Hemat", pixelRatio: 1, shadows: false, shadowSize: 512 },
+  balanced: { label: "Seimbang", pixelRatio: 1.35, shadows: true, shadowSize: 1024 },
+  high: { label: "Tinggi", pixelRatio: 1.75, shadows: true, shadowSize: 1536 },
+};
+let activeGraphicsProfile = GRAPHICS_PROFILES[savedPrefs.graphicsProfile] ? savedPrefs.graphicsProfile : detectGraphicsProfile();
+let brightnessMultiplier = THREE.MathUtils.clamp(Number(savedPrefs.brightnessMultiplier) || 1, 0.8, 1.2);
 const audio = createAudioEngine();
 if (savedPrefs.soundEnabled === false) audio.setEnabled(false);
 
@@ -93,12 +108,12 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.12, 720);
 
 const renderer = new THREE.WebGLRenderer({
-  antialias: !isSoftwareGl,
+  antialias: !isSoftwareGl && activeGraphicsProfile !== "low",
   powerPreference: "high-performance",
 });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = !isSoftwareGl;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, GRAPHICS_PROFILES[activeGraphicsProfile].pixelRatio));
+renderer.shadowMap.enabled = GRAPHICS_PROFILES[activeGraphicsProfile].shadows && !isSoftwareGl;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -126,8 +141,8 @@ scene.add(hemi);
 
 const sun = new THREE.DirectionalLight(WEATHER_PRESETS[0].sunColor, WEATHER_PRESETS[0].sunIntensity);
 sun.position.set(...WEATHER_PRESETS[0].sunPos);
-sun.castShadow = !isSoftwareGl;
-sun.shadow.mapSize.set(2048, 2048);
+sun.castShadow = GRAPHICS_PROFILES[activeGraphicsProfile].shadows && !isSoftwareGl;
+sun.shadow.mapSize.setScalar(GRAPHICS_PROFILES[activeGraphicsProfile].shadowSize);
 sun.shadow.camera.near = 2;
 sun.shadow.camera.far = 220;
 sun.shadow.camera.left = -70;
@@ -161,11 +176,60 @@ function applyWeather(index) {
   hemi.color.setHex(w.hemiSky);
   hemi.groundColor.setHex(w.hemiGround);
   hemi.intensity = w.hemiIntensity;
-  renderer.toneMappingExposure = w.exposure;
+  renderer.toneMappingExposure = w.exposure * brightnessMultiplier;
 
   const btn = document.getElementById("btn-weather");
   if (btn) btn.textContent = "Cuaca: " + w.name;
 }
+
+function applyGraphicsProfile(profile, persist = true) {
+  const selected = GRAPHICS_PROFILES[profile] ? profile : "balanced";
+  const config = GRAPHICS_PROFILES[selected];
+  activeGraphicsProfile = selected;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, config.pixelRatio));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = config.shadows && !isSoftwareGl;
+  sun.castShadow = config.shadows && !isSoftwareGl;
+  sun.shadow.mapSize.setScalar(config.shadowSize);
+  if (isSoftwareGl) renderer.shadowMap.enabled = false;
+  const selector = document.getElementById("graphics-profile");
+  if (selector) selector.value = selected;
+  if (persist) saveSettings({ graphicsProfile: selected });
+  return selected;
+}
+
+function applyRecommendedSettings() {
+  const selected = detectGraphicsProfile();
+  applyGraphicsProfile(selected, false);
+  brightnessMultiplier = 1;
+  const slider = document.getElementById("visual-brightness");
+  const value = document.getElementById("visual-brightness-value");
+  if (slider) slider.value = "1";
+  if (value) value.textContent = "Natural";
+  saveSettings({ graphicsProfile: selected, brightnessMultiplier: 1 });
+  applyWeather(weatherIdx);
+  toast("Pengaturan otomatis aktif: " + GRAPHICS_PROFILES[selected].label);
+}
+
+const graphicsSelector = document.getElementById("graphics-profile");
+if (graphicsSelector) {
+  graphicsSelector.value = activeGraphicsProfile;
+  graphicsSelector.addEventListener("change", () => applyGraphicsProfile(graphicsSelector.value));
+}
+const brightnessSlider = document.getElementById("visual-brightness");
+const brightnessValue = document.getElementById("visual-brightness-value");
+if (brightnessSlider) {
+  brightnessSlider.value = String(brightnessMultiplier);
+  if (brightnessValue) brightnessValue.textContent = brightnessMultiplier.toFixed(2) + "x";
+  brightnessSlider.addEventListener("input", () => {
+    brightnessMultiplier = THREE.MathUtils.clamp(Number(brightnessSlider.value), 0.8, 1.2);
+    if (brightnessValue) brightnessValue.textContent = brightnessMultiplier.toFixed(2) + "x";
+    renderer.toneMappingExposure = WEATHER_PRESETS[weatherIdx].exposure * brightnessMultiplier;
+    saveSettings({ brightnessMultiplier });
+  });
+}
+document.getElementById("btn-auto-settings")?.addEventListener("click", applyRecommendedSettings);
+applyGraphicsProfile(activeGraphicsProfile, !savedPrefs.graphicsProfile);
 
 // World, actor, NPC, and vehicle groups
 const loader = new GLTFLoader();
