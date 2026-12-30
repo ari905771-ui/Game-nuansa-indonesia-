@@ -177,6 +177,10 @@ scene.add(mapGroup, vehicleGroup, player, npcGroup);
 
 let worldRefs = buildFallbackWorld(mapGroup, maxAniso);
 let usingCustomMap = false;
+const worldAssetGroup = new THREE.Group();
+worldAssetGroup.name = "BundledIndonesianWorldAssets";
+let worldAssetLoadToken = 0;
+let worldAssetColliders = [];
 let customMapBaseScale = 1;
 let customMapModel = null;
 let carterScaleMult = Number(savedPrefs.carterScaleMult) || 1.0;
@@ -247,6 +251,69 @@ function getGroundY(x, z, refY = 0) {
   _groundCache.set(key, result);
   return result;
 }
+
+
+const WORLD_PROP_SPECS = [
+  { file: "barco_pesca.glb", x: -0.8, z: 52, size: 5.2, water: true, rotY: Math.PI / 2 },
+  { file: "canoa.glb", x: -128, z: 5, size: 4.2, water: true, rotY: 0.45 },
+  { file: "trapiche.glb", x: -13.4, z: 62, size: 7.5, rotY: Math.PI / 2, solid: true },
+  { file: "boia_rio.glb", x: 2.8, z: -48, size: 1.6, water: true },
+  { file: "capivara.glb", x: -136, z: -16, size: 1.8 },
+  { file: "garca.glb", x: -137, z: -38, size: 1.8 },
+  { file: "casa_simples.glb", x: -174, z: -43, size: 10, solid: true },
+  { file: "casa_madeira_sul.glb", x: -164, z: 24, size: 11, solid: true },
+  { file: "sede_sitio.glb", x: -194, z: -10, size: 13, solid: true },
+  { file: "loja_sederhana.glb", x: -104, z: -62, size: 8.5, solid: true },
+  { file: "buriti.glb", x: -147, z: -60, size: 7.2, solid: true },
+  { file: "buriti.glb", x: -126, z: 48, size: 7.2, solid: true },
+  { file: "pedras.glb", x: -136, z: -15, size: 4.2, solid: true },
+  { file: "arbustos.glb", x: -119, z: 60, size: 3.8 },
+  { file: "horta.glb", x: -94, z: 54, size: 5.4 },
+  { file: "margem_reta.glb", x: -125, z: -32, size: 5.2, rotY: Math.PI / 2 },
+  { file: "margem_canto.glb", x: -136, z: -10, size: 5.2, rotY: 0.5 },
+  { file: "agua.glb", x: -128, z: 8, size: 4.8, water: true },
+  { file: "areia.glb", x: -34, z: 108, size: 9.5 },
+];
+
+const worldAssetCache = new Map();
+async function loadBundledWorldAssets() {
+  const token = ++worldAssetLoadToken;
+  worldAssetGroup.clear();
+  worldAssetColliders = [];
+  if (usingCustomMap) return;
+  if (worldAssetGroup.parent !== mapGroup) mapGroup.add(worldAssetGroup);
+
+  await Promise.all(WORLD_PROP_SPECS.map(async (spec) => {
+    try {
+      const url = `./models/world/${spec.file}`;
+      if (!worldAssetCache.has(url)) worldAssetCache.set(url, loader.loadAsync(url).then((gltf) => gltf.scene));
+      const base = await worldAssetCache.get(url);
+      if (token !== worldAssetLoadToken || usingCustomMap) return;
+      const prop = normalizePropModel(base.clone(true), spec.size);
+      prop.position.set(spec.x, spec.water ? WATER_LEVEL + 0.09 : getGroundY(spec.x, spec.z, 0) + (spec.yOffset || 0), spec.z);
+      prop.rotation.y = spec.rotY || 0;
+      applyAnimeShader(prop);
+      prop.traverse((obj) => {
+        if (!obj.isMesh) return;
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      });
+      worldAssetGroup.add(prop);
+      if (spec.solid) {
+        prop.updateMatrixWorld(true);
+        const bounds = new THREE.Box3().setFromObject(prop);
+        const center = bounds.getCenter(new THREE.Vector3());
+        const size = bounds.getSize(new THREE.Vector3());
+        worldAssetColliders.push({ x: center.x, z: center.z, radius: Math.max(size.x, size.z) * 0.42 });
+      }
+    } catch (err) {
+      console.warn(`World GLB gagal dimuat: ${spec.file}`, err);
+    }
+  }));
+  if (token === worldAssetLoadToken) worldAssetGroup.visible = !usingCustomMap;
+}
+
+void loadBundledWorldAssets();
 
 // Weapons (zero TDZ: game state declared before rig & HUD setup!)
 const WEAPONS = [
@@ -356,6 +423,8 @@ registerVehicle({ id: "motor_desa", type: "motorcycle", label: "Motor Sport Desa
 registerVehicle({ id: "taxi_jkt", type: "car", label: "Taksi Jakarta", x: 42, z: -7.5, rotY: -Math.PI / 2, obj: buildCityCar({ isTaxi: true }), owned: false });
 registerVehicle({ id: "sedan_jkt", type: "car", label: "Mobil Kota", x: 112, z: -8, rotY: Math.PI / 2, obj: buildCityCar({ colorHex: 0x2563eb }), owned: false });
 registerVehicle({ id: "motor_jkt", type: "motorcycle", label: "Motor Balap Jakarta", x: 82, z: -16, rotY: 0.4, obj: buildMotorcycle(0x16a34a), owned: false });
+registerVehicle({ id: "motor_scooter", type: "motorcycle", label: "Skuter Kampung", x: -130, z: 7.2, rotY: 1.55, obj: buildMotorcycle(0xf59e0b, "scooter"), owned: false });
+registerVehicle({ id: "motor_trail", type: "motorcycle", label: "Motor Trail Sawah", x: -150, z: -7.2, rotY: 1.55, obj: buildMotorcycle(0x16a34a, "dirt"), owned: false });
 registerVehicle({ id: "police_jkt", type: "police", label: "Mobil Patroli POLRI", x: 68, z: 12, rotY: Math.PI / 2, obj: buildCityCar({ isPolice: true }), owned: false });
 registerVehicle({ id: "boat_pantai", type: "boat", label: "Speedboat Pantai", x: -34, z: 132, rotY: Math.PI, obj: buildSpeedboat(maxAniso), owned: false, isBoat: true });
 registerVehicle({ id: "heli_jkt", type: "helicopter", label: "Helikopter Indonesia", x: 122, z: 36, rotY: -Math.PI / 2, obj: buildHelicopter(maxAniso), owned: false, isHeli: true });
@@ -695,6 +764,8 @@ function applyLoadedCarter(gltf, label) {
 }
 
 function applyLoadedMap(gltf, label, targetSize = 420, spawn = null) {
+  worldAssetLoadToken++;
+  worldAssetColliders = [];
   mapGroup.clear();
   const res = normalizeMapModel(gltf, targetSize);
   customMapBaseScale = res.baseScale;
@@ -741,6 +812,7 @@ async function switchArchiveMap(mapId) {
     customMapModel = null;
     mapGroup.clear();
     worldRefs = buildFallbackWorld(mapGroup, maxAniso);
+    void loadBundledWorldAssets();
     await applyCustomWorldTextures(mapGroup, gameManifest.textures, maxAniso);
     _groundCache.clear();
     const sx = entry.spawn?.x ?? SPAWN_X;
@@ -1327,6 +1399,7 @@ document.getElementById("btn-reset-map").onclick = async () => {
   usingCustomMap = false;
   customMapModel = null;
   worldRefs = buildFallbackWorld(mapGroup, maxAniso);
+  void loadBundledWorldAssets();
   _groundCache.clear();
   regroundAllEntities();
   await refreshGlbChips();
@@ -1666,6 +1739,19 @@ function resolveActorOverlaps(actor, radius = 0.48) {
     if (vehicle.group !== actor) pushFrom(vehicle.group, vehicle.type === "motorcycle" ? 0.72 : vehicle.isBoat ? 1.6 : 1.25);
   }
   if (actor !== player && player.visible && !activeVehicle) pushFrom(player, 0.5);
+  for (const collider of worldAssetColliders) {
+    const dx = actor.position.x - collider.x;
+    const dz = actor.position.z - collider.z;
+    const minDist = radius + collider.radius;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= minDist * minDist) continue;
+    const d = Math.sqrt(Math.max(d2, 0.0001));
+    const nx = d2 < 0.0001 ? 1 : dx / d;
+    const nz = d2 < 0.0001 ? 0 : dz / d;
+    const push = minDist - d;
+    actor.position.x += nx * push;
+    actor.position.z += nz * push;
+  }
 }
 
 function afterDraw(cb) {
@@ -1696,6 +1782,8 @@ function tick() {
     worldRefs.waterTex.offset.x += dt * 0.12;
     worldRefs.waterTex.offset.y += dt * 0.24;
   }
+  if (worldRefs.waterUniforms) worldRefs.waterUniforms.time.value = elapsedTime;
+  if (worldRefs.shoreFoam) worldRefs.shoreFoam.position.z = Math.sin(elapsedTime * 0.55) * 0.32;
   if (worldRefs.wavingFlags) {
     for (let i = 0; i < worldRefs.wavingFlags.length; i++) {
       worldRefs.wavingFlags[i].rotation.y = Math.sin(elapsedTime * 3.8 + i * 1.3) * 0.18;
