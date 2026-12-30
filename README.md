@@ -1,5 +1,7 @@
 # Desa Life to City 3D — Arsip Game Siap Update GitHub
 
+[![Android APK Build](https://github.com/ari905771-ui/Game-nuansa-indonesia-/actions/workflows/android-apk.yml/badge.svg?branch=main&event=push)](https://github.com/ari905771-ui/Game-nuansa-indonesia-/actions/workflows/android-apk.yml)
+
 Game open-world Indonesia 3D (Desa Sukamaju, Masjid Al-Ikhlas, Jembatan Desa, Kota Jakarta, Pantai & Laut 3D) berbasis **Three.js + Vite** yang dirancang agar **mudah di-update lewat GitHub** tanpa harus mengedit kode JavaScript.
 
 ## Struktur Folder Arsip
