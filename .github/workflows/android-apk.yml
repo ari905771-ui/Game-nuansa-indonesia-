@@ -58,12 +58,27 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sed -i -E 's/(compileSdkVersion[[:space:]]*=[[:space:]]*)[0-9]+/\\137/' android/variables.gradle
-          sed -i -E 's/(targetSdkVersion[[:space:]]*=[[:space:]]*)[0-9]+/\\137/' android/variables.gradle
-          sed -i -E "s/com.android.tools.build:gradle:[0-9.]+/com.android.tools.build:gradle:8.9.0/" android/build.gradle
-          sed -i -E 's/gradle-[0-9.]+-(all|bin)\\.zip/gradle-8.11.1-all.zip/' android/gradle/wrapper/gradle-wrapper.properties
-          grep -E 'compileSdkVersion|targetSdkVersion' android/variables.gradle
-          grep 'com.android.tools.build:gradle' android/build.gradle
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          variables = Path("android/variables.gradle")
+          source = variables.read_text()
+          source = re.sub(r"(compileSdkVersion\\s*=\\s*)\\d+", r"\\g<1>37", source)
+          source = re.sub(r"(targetSdkVersion\\s*=\\s*)\\d+", r"\\g<1>37", source)
+          variables.write_text(source)
+          build = Path("android/build.gradle")
+          source = build.read_text()
+          source, count = re.subn(r"com\\.android\\.tools\\.build:gradle:[0-9.]+", "com.android.tools.build:gradle:8.9.0", source)
+          if count == 0:
+              raise SystemExit("Android Gradle Plugin declaration not found")
+          build.write_text(source)
+          wrapper = Path("android/gradle/wrapper/gradle-wrapper.properties")
+          source = wrapper.read_text()
+          source = re.sub(r"gradle-[0-9.]+-(?:all|bin)\\.zip", "gradle-8.11.1-all.zip", source)
+          wrapper.write_text(source)
+          print(variables.read_text())
+          print(build.read_text())
+          PY
 
       - name: Sync web assets to Android
         run: npx cap sync android
@@ -90,5 +105,5 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+          files: android/app/build/outputs/apk/debug/Fictor-Open-World-Nuansa-Indonesia.apk
           generate_release_notes: true
