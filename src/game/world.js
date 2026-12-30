@@ -56,7 +56,7 @@ export function getTerrainHeight(x, z) {
   }
 
   // Flat Jakarta metropolitan district & main avenues
-  const inJakarta = x >= 12 && x <= 260 && z >= -160 && z <= 108;
+  const inJakarta = x >= 12 && x <= 340 && z >= -180 && z <= 118;
   if (inJakarta) return 0;
 
   // Flat village road, mosque courtyard & spawn area
@@ -414,7 +414,7 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
   const wavingFlags = [];
 
   // 1. Massive 640x520 terrain mesh (Desa West, River Center, Jakarta East, Beach South)
-  const terrainGeo = new THREE.PlaneGeometry(640, 520, 128, 104);
+  const terrainGeo = new THREE.PlaneGeometry(960, 760, 192, 152);
   terrainGeo.rotateX(-Math.PI / 2);
   const pos = terrainGeo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
@@ -717,6 +717,41 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
     t.receiveShadow = true;
     mapGroup.add(t);
   });
+
+  // Expanded eastern Jakarta district: low-rise offices, apartments and shop blocks.
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 4; col++) {
+      const bx = 246 + col * 19;
+      const bz = -88 + row * 62;
+      const width = 11 + ((row + col) % 3) * 2;
+      const depth = 13 + ((row * 2 + col) % 3) * 2;
+      const height = 12 + ((row * 5 + col * 7) % 4) * 4;
+      const building = new THREE.Mesh(
+        new THREE.BoxGeometry(width, height, depth),
+        facadeMats[(row * 4 + col) % facadeMats.length]
+      );
+      building.position.set(bx, height / 2, bz);
+      building.castShadow = true;
+      building.receiveShadow = true;
+      mapGroup.add(building);
+
+      const roof = new THREE.Mesh(
+        new THREE.BoxGeometry(width + 0.5, 0.55, depth + 0.5),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.82 })
+      );
+      roof.position.set(bx, height + 0.25, bz);
+      roof.castShadow = true;
+      mapGroup.add(roof);
+    }
+  }
+
+  // New outer-ring boulevard to connect the expanded district.
+  const outerRoad = new THREE.Mesh(new THREE.PlaneGeometry(14, 220), roadMat);
+  outerRoad.rotation.x = -Math.PI / 2;
+  outerRoad.rotation.z = Math.PI / 2;
+  outerRoad.position.set(270, 0.06, 8);
+  outerRoad.receiveShadow = true;
+  mapGroup.add(outerRoad);
 
   // 7. PANTAI & DERMAGA (wooden pier into the 3D ocean for the speedboat!)
   const pier = new THREE.Group();

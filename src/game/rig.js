@@ -12,6 +12,55 @@ const _qTarget = new THREE.Quaternion();
 const _euler = new THREE.Euler(0, 0, 0, "XYZ");
 const _worldScale = new THREE.Vector3();
 
+
+// Three-step cel shading shared by Carter and NPCs. Keeps source textures and skinning.
+const animeGradient = new THREE.DataTexture(
+  new Uint8Array([62, 62, 78, 255, 112, 112, 128, 255, 184, 184, 198, 255, 255, 255, 255, 255]),
+  4, 1, THREE.RGBAFormat
+);
+animeGradient.magFilter = THREE.NearestFilter;
+animeGradient.minFilter = THREE.NearestFilter;
+animeGradient.generateMipmaps = false;
+animeGradient.needsUpdate = true;
+const animeMaterialCache = new WeakMap();
+
+export function applyAnimeShader(root) {
+  if (!root || root.userData?.animeShaderApplied) return root;
+  root.userData = root.userData || {};
+  root.userData.animeShaderApplied = true;
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.material) return;
+    const convert = (source) => {
+      if (!source || typeof source !== "object") return source;
+      if (animeMaterialCache.has(source)) return animeMaterialCache.get(source);
+      const toon = new THREE.MeshToonMaterial({
+        map: source.map || null,
+        color: source.color ? source.color.clone() : new THREE.Color(0xffffff),
+        alphaMap: source.alphaMap || null,
+        transparent: source.transparent || false,
+        opacity: source.opacity ?? 1,
+        side: source.side ?? THREE.FrontSide,
+        vertexColors: source.vertexColors || false,
+        emissive: source.emissive ? source.emissive.clone() : new THREE.Color(0x000000),
+        emissiveMap: source.emissiveMap || null,
+        normalMap: source.normalMap || null,
+        normalScale: source.normalScale ? source.normalScale.clone() : new THREE.Vector2(1, 1),
+        gradientMap: animeGradient,
+        alphaTest: source.alphaTest || 0,
+        depthWrite: source.depthWrite !== false,
+      });
+      toon.name = source.name ? source.name + "_AnimeCel" : "AnimeCel";
+      toon.toneMapped = source.toneMapped !== false;
+      animeMaterialCache.set(source, toon);
+      return toon;
+    };
+    obj.material = Array.isArray(obj.material) ? obj.material.map(convert) : convert(obj.material);
+    obj.castShadow = true;
+    obj.receiveShadow = true;
+  });
+  return root;
+}
+
 function cleanBoneName(name) {
   return (name || "")
     .toLowerCase()
