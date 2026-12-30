@@ -358,3 +358,23 @@ export function animateDistinctNpc(npc, dt, time, moving = true) {
   rig.torso.position.y = 0.1 + Math.abs(c) * (moving ? 0.025 : 0.012);
   rig.headPivot.rotation.y = Math.sin(time * 0.55 + rig.phase) * 0.12;
 }
+
+export function resolveVillageCollision(x, z, colliders, radius = 0.42) {
+  let nextX = x;
+  let nextZ = z;
+  for (const box of colliders) {
+    const insideX = nextX > box.minX - radius && nextX < box.maxX + radius;
+    const insideZ = nextZ > box.minZ - radius && nextZ < box.maxZ + radius;
+    if (!insideX || !insideZ) continue;
+    const pushLeft = Math.abs(nextX - (box.minX - radius));
+    const pushRight = Math.abs((box.maxX + radius) - nextX);
+    const pushNear = Math.abs(nextZ - (box.minZ - radius));
+    const pushFar = Math.abs((box.maxZ + radius) - nextZ);
+    const smallest = Math.min(pushLeft, pushRight, pushNear, pushFar);
+    if (smallest === pushLeft) nextX = box.minX - radius;
+    else if (smallest === pushRight) nextX = box.maxX + radius;
+    else if (smallest === pushNear) nextZ = box.minZ - radius;
+    else nextZ = box.maxZ + radius;
+  }
+  return { x: nextX, z: nextZ };
+}
