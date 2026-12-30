@@ -222,6 +222,19 @@ export function buildVillageExpansion(mapGroup) {
   canal.position.set(-239, getTerrainHeight(-239, 0) - 0.18, 0);
   village.add(canal);
 
+  // Legacy village houses, mosque, shops and skyline blocks also receive simple solid footprints.
+  for (const [x, z] of [[-26, -24], [-74, -26], [-88, -22], [-66, -46], [-28, 22], [-96, 18]]) {
+    colliders.push({ minX: x - 4.6, maxX: x + 4.6, minZ: z - 4.2, maxZ: z + 4.2 });
+  }
+  colliders.push({ minX: -60, maxX: -36, minZ: -43, maxZ: -13 }); // Masjid Al-Ikhlas
+  for (const [x, z, w, d] of [[48, -24, 15, 11], [68, -24, 14, 11], [48, 24, 14, 10], [68, 25, 16, 12]]) {
+    colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+  }
+  for (const [x, z, w, d] of [[118, -58, 16, 16], [186, -54, 18, 18], [192, -22, 16, 15], [192, 24, 17, 17], [166, 30, 15, 15], [148, 60, 18, 16], [118, 66, 16, 15], [64, -56, 15, 14], [42, -56, 14, 14], [220, -40, 20, 18], [220, 10, 20, 18], [214, 52, 18, 16]]) {
+    colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+  }
+  colliders.push({ minX: 138, maxX: 158, minZ: -58, maxZ: -38 }); // Monas base
+
   return { colliders, village };
 }
 
