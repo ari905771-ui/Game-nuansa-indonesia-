@@ -12,18 +12,37 @@
       "./carter.fbx"
     ],
     "height": 1.78,
-    "scale": 1.0
+    "scale": 1
   },
-  "defaultMapId": "desa_jakarta",
+  "defaultMapId": "streets_of_crime",
   "maps": [
     {
       "id": "desa_jakarta",
       "name": "Desa Sukamaju & Jakarta",
       "type": "builtin",
       "model": "",
-      "scale": 1.0,
-      "spawn": { "x": -34, "z": 10, "rotY": 1.63 },
+      "scale": 1,
+      "spawn": {
+        "x": -34,
+        "z": 10,
+        "rotY": 1.63
+      },
       "description": "Map bawaan: Desa, Masjid Al-Ikhlas, Jembatan Desa, Kota Jakarta, dan Pantai 3D."
+    },
+    {
+      "id": "streets_of_crime",
+      "name": "Streets of Crime — Kota Terhubung",
+      "type": "file",
+      "model": "./models/maps/streets_of_crime.glb",
+      "targetSize": 420,
+      "scale": 1,
+      "spawn": {
+        "x": 0,
+        "z": 0,
+        "rotY": 3.14
+      },
+      "enabled": true,
+      "description": "Map 3D Streets of Crime dengan collision bangunan dan dinding agar karakter tidak menembus objek."
     },
     {
       "id": "custom_github_map",
@@ -37,8 +56,12 @@
         "./map.fbx"
       ],
       "targetSize": 420,
-      "scale": 1.0,
-      "spawn": { "x": 0, "z": 0, "rotY": 3.14 },
+      "scale": 1,
+      "spawn": {
+        "x": 0,
+        "z": 0,
+        "rotY": 3.14
+      },
       "enabled": true,
       "description": "Aktif otomatis saat file map.glb atau map.fbx di-upload ke public/models/maps/ atau root repo."
     }
@@ -47,7 +70,10 @@
     "desa": {
       "enabled": true,
       "label": "DESA SUKAMAJU",
-      "mosque": { "x": -48, "z": -28 }
+      "mosque": {
+        "x": -48,
+        "z": -28
+      }
     },
     "jembatan": {
       "enabled": true,
@@ -177,16 +203,72 @@
       "military": ""
     },
     "spawns": [
-      { "role": "villager", "x": -50, "z": -14, "color": "#16a34a", "hp": 3 },
-      { "role": "villager", "x": -40, "z": 22, "color": "#d97706", "hp": 3 },
-      { "role": "villager", "x": -72, "z": -10, "color": "#0284c7", "hp": 3 },
-      { "role": "citizen", "x": 48, "z": -12, "color": "#7c3aed", "hp": 3 },
-      { "role": "citizen", "x": 74, "z": -12, "color": "#ec4899", "hp": 3 },
-      { "role": "citizen", "x": 102, "z": 12, "color": "#0d9488", "hp": 3 },
-      { "role": "police", "x": 64, "z": 17, "hp": 5 },
-      { "role": "police", "x": 86, "z": 10, "hp": 5 },
-      { "role": "military", "x": -16, "z": 9, "hp": 7 },
-      { "role": "military", "x": 136, "z": -36, "hp": 7 }
+      {
+        "role": "villager",
+        "x": -50,
+        "z": -14,
+        "color": "#16a34a",
+        "hp": 3
+      },
+      {
+        "role": "villager",
+        "x": -40,
+        "z": 22,
+        "color": "#d97706",
+        "hp": 3
+      },
+      {
+        "role": "villager",
+        "x": -72,
+        "z": -10,
+        "color": "#0284c7",
+        "hp": 3
+      },
+      {
+        "role": "citizen",
+        "x": 48,
+        "z": -12,
+        "color": "#7c3aed",
+        "hp": 3
+      },
+      {
+        "role": "citizen",
+        "x": 74,
+        "z": -12,
+        "color": "#ec4899",
+        "hp": 3
+      },
+      {
+        "role": "citizen",
+        "x": 102,
+        "z": 12,
+        "color": "#0d9488",
+        "hp": 3
+      },
+      {
+        "role": "police",
+        "x": 64,
+        "z": 17,
+        "hp": 5
+      },
+      {
+        "role": "police",
+        "x": 86,
+        "z": 10,
+        "hp": 5
+      },
+      {
+        "role": "military",
+        "x": -16,
+        "z": 9,
+        "hp": 7
+      },
+      {
+        "role": "military",
+        "x": 136,
+        "z": -36,
+        "hp": 7
+      }
     ]
   },
   "textures": {
@@ -207,10 +289,26 @@
     "secondsPerGameMinute": 0.65,
     "followRealClock": true,
     "schedule": [
-      { "hour": 12, "label": "Dzuhur", "weatherIdx": 0 },
-      { "hour": 15, "label": "Ashar", "weatherIdx": 0 },
-      { "hour": 18, "label": "Maghrib", "weatherIdx": 1 },
-      { "hour": 19, "label": "Isya", "weatherIdx": 2 }
+      {
+        "hour": 12,
+        "label": "Dzuhur",
+        "weatherIdx": 0
+      },
+      {
+        "hour": 15,
+        "label": "Ashar",
+        "weatherIdx": 0
+      },
+      {
+        "hour": 18,
+        "label": "Maghrib",
+        "weatherIdx": 1
+      },
+      {
+        "hour": 19,
+        "label": "Isya",
+        "weatherIdx": 2
+      }
     ]
   }
 }
