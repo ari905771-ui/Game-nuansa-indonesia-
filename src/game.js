@@ -182,6 +182,7 @@ const worldAssetGroup = new THREE.Group();
 worldAssetGroup.name = "BundledIndonesianWorldAssets";
 let worldAssetLoadToken = 0;
 let worldAssetColliders = [];
+let customMapColliders = [];
 let customMapBaseScale = 1;
 let customMapModel = null;
 let carterScaleMult = Number(savedPrefs.carterScaleMult) || 1.0;
@@ -791,12 +792,32 @@ function applyLoadedCarter(gltf, label) {
 function applyLoadedMap(gltf, label, targetSize = 420, spawn = null) {
   worldAssetLoadToken++;
   worldAssetColliders = [];
+  customMapColliders = [];
   mapGroup.clear();
   const res = normalizeMapModel(gltf, targetSize);
   customMapBaseScale = res.baseScale;
   customMapModel = res.model;
   customMapModel.scale.setScalar(customMapBaseScale * mapScaleMult);
   mapGroup.add(res.model);
+  // Static collision bounds for solid custom-map architecture (walls/buildings).
+  res.model.updateMatrixWorld(true);
+  const meshBounds = new THREE.Box3();
+  const meshSize = new THREE.Vector3();
+  res.model.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry) return;
+    if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+    meshBounds.setFromObject(obj);
+    if (meshBounds.isEmpty()) return;
+    meshBounds.getSize(meshSize);
+    const sx = meshSize.x, sy = meshSize.y, sz = meshSize.z;
+    // Ignore roads/ground, tiny details, and huge combined meshes.
+    if (sy < 0.55 || sy > 28 || sx < 0.18 || sz < 0.18 || sx > 30 || sz > 30) return;
+    customMapColliders.push({
+      minX: meshBounds.min.x, maxX: meshBounds.max.x,
+      minZ: meshBounds.min.z, maxZ: meshBounds.max.z,
+      minY: meshBounds.min.y, maxY: meshBounds.max.y,
+    });
+  });
   worldRefs = { waterTex: null, wavingFlags: [] };
   usingCustomMap = true;
   _groundCache.clear();
@@ -1764,6 +1785,26 @@ function resolveActorOverlaps(actor, radius = 0.48) {
     if (vehicle.group !== actor) pushFrom(vehicle.group, vehicle.type === "motorcycle" ? 0.72 : vehicle.isBoat ? 1.6 : 1.25);
   }
   if (actor !== player && player.visible && !activeVehicle) pushFrom(player, 0.5);
+  // Prevent Carter and NPCs from passing through custom-map walls/buildings.
+  for (const collider of customMapColliders) {
+    const actorBottom = actor.position.y;
+    const actorTop = actorBottom + (actor === player ? 1.75 : 1.65);
+    if (actorTop < collider.minY || actorBottom > collider.maxY + 0.15) continue;
+    const insideX = actor.position.x >= collider.minX && actor.position.x <= collider.maxX;
+    const insideZ = actor.position.z >= collider.minZ && actor.position.z <= collider.maxZ;
+    const dx = insideX ? Math.min(actor.position.x - collider.minX, collider.maxX - actor.position.x) : 0;
+    const dz = insideZ ? Math.min(actor.position.z - collider.minZ, collider.maxZ - actor.position.z) : 0;
+    const gapX = insideX ? dx + radius : Math.max(collider.minX - actor.position.x, actor.position.x - collider.maxX);
+    const gapZ = insideZ ? dz + radius : Math.max(collider.minZ - actor.position.z, actor.position.z - collider.maxZ);
+    if (!insideX && !insideZ && Math.hypot(gapX, gapZ) >= radius) continue;
+    if (gapX <= gapZ) {
+      actor.position.x = actor.position.x < (collider.minX + collider.maxX) * 0.5
+        ? collider.minX - radius : collider.maxX + radius;
+    } else {
+      actor.position.z = actor.position.z < (collider.minZ + collider.maxZ) * 0.5
+        ? collider.minZ - radius : collider.maxZ + radius;
+    }
+  }
   for (const collider of worldAssetColliders) {
     const dx = actor.position.x - collider.x;
     const dz = actor.position.z - collider.z;
