@@ -66,21 +66,6 @@ jobs:
           fi
           "$SDKMANAGER" --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
 
-          # Android SDK Manager installs API 37.0 under android-37.0,
-          # while Capacitor/Gradle currently resolves compileSdk 37 as
-          # platforms/android-37. Provide the expected directory alias.
-          PLATFORM_DIR="$ANDROID_HOME/platforms"
-          if [[ -d "$PLATFORM_DIR/android-37.0" && ! -e "$PLATFORM_DIR/android-37" ]]; then
-            ln -s android-37.0 "$PLATFORM_DIR/android-37"
-          fi
-          if [[ ! -d "$PLATFORM_DIR/android-37" ]]; then
-            echo "Android API 37 platform directory is missing."
-            echo "Installed platforms:"
-            ls -la "$PLATFORM_DIR"
-            exit 1
-          fi
-          echo "Resolved Android API 37 platform:"
-          ls -ld "$PLATFORM_DIR/android-37"
 
       - name: Install JavaScript dependencies
         run: npm install --no-audit --no-fund
@@ -108,13 +93,13 @@ jobs:
           variables.write_text(source)
           build = Path("android/build.gradle")
           source = build.read_text()
-          source, count = re.subn(r"com\.android\.tools\.build:gradle:[0-9.]+", "com.android.tools.build:gradle:8.9.0", source)
+          source, count = re.subn(r"com\.android\.tools\.build:gradle:[0-9.]+", "com.android.tools.build:gradle:9.1.1", source)
           if count == 0:
               raise SystemExit("Android Gradle Plugin declaration not found")
           build.write_text(source)
           wrapper = Path("android/gradle/wrapper/gradle-wrapper.properties")
           source = wrapper.read_text()
-          source = re.sub(r"gradle-[0-9.]+-(?:all|bin)\.zip", "gradle-8.11.1-all.zip", source)
+          source = re.sub(r"gradle-[0-9.]+-(?:all|bin)\.zip", "gradle-9.3.1-all.zip", source)
           wrapper.write_text(source)
           print(variables.read_text())
           print(build.read_text())
