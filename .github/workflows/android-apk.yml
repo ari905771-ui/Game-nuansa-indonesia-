@@ -66,6 +66,22 @@ jobs:
           fi
           "$SDKMANAGER" --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
 
+          # Android SDK Manager installs API 37.0 under android-37.0,
+          # while Capacitor/Gradle currently resolves compileSdk 37 as
+          # platforms/android-37. Provide the expected directory alias.
+          PLATFORM_DIR="$ANDROID_HOME/platforms"
+          if [[ -d "$PLATFORM_DIR/android-37.0" && ! -e "$PLATFORM_DIR/android-37" ]]; then
+            ln -s android-37.0 "$PLATFORM_DIR/android-37"
+          fi
+          if [[ ! -d "$PLATFORM_DIR/android-37" ]]; then
+            echo "Android API 37 platform directory is missing."
+            echo "Installed platforms:"
+            ls -la "$PLATFORM_DIR"
+            exit 1
+          fi
+          echo "Resolved Android API 37 platform:"
+          ls -ld "$PLATFORM_DIR/android-37"
+
       - name: Install JavaScript dependencies
         run: npm install --no-audit --no-fund
 
