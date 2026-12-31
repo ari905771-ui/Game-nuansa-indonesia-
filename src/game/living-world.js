@@ -98,7 +98,7 @@ export function createLivingWorldSystems({
     // Slowly cycle weather presets while retaining the existing day/night clock.
     if (weatherTimer >= 210) {
       weatherTimer = 0;
-      const next = (getWeatherIndex() + 1) % 4;
+      const next = (getWeatherIndex() + 1) % 3;
       setWeatherIndex(next);
       applyWeather(next);
       toast("Cuaca berubah secara dinamis");
