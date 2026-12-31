@@ -1,7 +1,7 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "Desa Life to City 3D",
-  "description": "Arsip game open-world Indonesia yang mudah di-update lewat GitHub. Ganti/tambah model .glb atau .fbx, texture, audio, akses kota, kendaraan, dan NPC cukup dari file ini.",
+  "description": "Arsip game open-world Indonesia yang mudah di-update lewat GitHub dan siap GitHub Pages + Android APK. Semua path bersifat relatif.",
   "character": {
     "name": "Carter",
     "model": "",
@@ -12,37 +12,18 @@
       "./carter.fbx"
     ],
     "height": 1.78,
-    "scale": 1
+    "scale": 1.0
   },
-  "defaultMapId": "streets_of_crime",
+  "defaultMapId": "desa_jakarta",
   "maps": [
     {
       "id": "desa_jakarta",
-      "name": "Desa Sukamaju & Jakarta",
+      "name": "Desa Sukamaju & Jakarta (Bundled GLB)",
       "type": "builtin",
       "model": "",
-      "scale": 1,
-      "spawn": {
-        "x": -34,
-        "z": 10,
-        "rotY": 1.63
-      },
-      "description": "Map bawaan: Desa, Masjid Al-Ikhlas, Jembatan Desa, Kota Jakarta, dan Pantai 3D."
-    },
-    {
-      "id": "streets_of_crime",
-      "name": "Streets of Crime — Kota Terhubung",
-      "type": "file",
-      "model": "./models/maps/streets_of_crime.glb",
-      "targetSize": 420,
-      "scale": 1,
-      "spawn": {
-        "x": 0,
-        "z": 0,
-        "rotY": 3.14
-      },
-      "enabled": true,
-      "description": "Map 3D Streets of Crime dengan collision bangunan dan dinding agar karakter tidak menembus objek."
+      "scale": 1.0,
+      "spawn": { "x": -34, "z": 10, "rotY": 1.63 },
+      "description": "Map bawaan terintegrasi dengan aset GLB desa, jembatan, Masjid Al-Ikhlas, Kota Jakarta, dan Pantai 3D."
     },
     {
       "id": "custom_github_map",
@@ -56,12 +37,8 @@
         "./map.fbx"
       ],
       "targetSize": 420,
-      "scale": 1,
-      "spawn": {
-        "x": 0,
-        "z": 0,
-        "rotY": 3.14
-      },
+      "scale": 1.0,
+      "spawn": { "x": 0, "z": 0, "rotY": 3.14 },
       "enabled": true,
       "description": "Aktif otomatis saat file map.glb atau map.fbx di-upload ke public/models/maps/ atau root repo."
     }
@@ -70,10 +47,7 @@
     "desa": {
       "enabled": true,
       "label": "DESA SUKAMAJU",
-      "mosque": {
-        "x": -48,
-        "z": -28
-      }
+      "mosque": { "x": -48, "z": -28 }
     },
     "jembatan": {
       "enabled": true,
@@ -88,109 +62,47 @@
       "label": "PANTAI & LAUT 3D"
     }
   },
+  "worldProps": [
+    { "file": "barco_pesca.glb", "x": -0.8, "z": 52, "size": 5.2, "water": true, "rotY": 1.5708, "collider": "none" },
+    { "file": "canoa.glb", "x": -130, "z": 6, "size": 4.2, "water": true, "rotY": 0.45, "collider": "none" },
+    { "file": "trapiche.glb", "x": -13.2, "z": 62, "size": 7.8, "rotY": 1.5708, "collider": "walkable", "deckTopY": 0.55 },
+    { "file": "boia_rio.glb", "x": 3.4, "z": -48, "size": 1.6, "water": true, "collider": "none" },
+    { "file": "capivara.glb", "x": -118, "z": -22, "size": 1.85, "rotY": 0.8, "collider": "none" },
+    { "file": "garca.glb", "x": -138, "z": -46, "size": 1.85, "rotY": -0.4, "collider": "none" },
+    { "file": "casa_simples.glb", "x": -174, "z": -43, "size": 10, "rotY": 0, "collider": "building" },
+    { "file": "casa_madeira_sul.glb", "x": -164, "z": 24, "size": 11, "rotY": 1.5708, "collider": "building" },
+    { "file": "sede_sitio.glb", "x": -194, "z": -10, "size": 13, "rotY": 1.5708, "collider": "building" },
+    { "file": "loja_sederhana.glb", "x": -104, "z": -62, "size": 8.5, "rotY": 0, "collider": "building" },
+    { "file": "buriti.glb", "x": -147, "z": -60, "size": 7.5, "collider": "tree" },
+    { "file": "buriti.glb", "x": -126, "z": 48, "size": 7.5, "collider": "tree" },
+    { "file": "pedras.glb", "x": -127, "z": -12, "size": 4.0, "collider": "rock" },
+    { "file": "arbustos.glb", "x": -119, "z": 60, "size": 3.6, "collider": "none" },
+    { "file": "horta.glb", "x": -94, "z": 54, "size": 5.4, "collider": "none" },
+    { "file": "margem_reta.glb", "x": -125, "z": -32, "size": 5.2, "rotY": 1.5708, "yOffset": -0.1, "collider": "none" },
+    { "file": "margem_canto.glb", "x": -140, "z": -10, "size": 5.2, "rotY": 0.5, "yOffset": -0.1, "collider": "none" },
+    { "file": "areia.glb", "x": -17, "z": 108, "size": 9.2, "yOffset": -0.06, "collider": "none" },
+    { "file": "vehicles/carro.glb", "x": 315, "z": -82, "size": 4.5, "rotY": -1.5708, "collider": "vehicle" },
+    { "file": "vehicles/taxi.glb", "x": 315, "z": -58, "size": 4.5, "rotY": -1.5708, "collider": "vehicle" },
+    { "file": "vehicles/carro_eletrico.glb", "x": 315, "z": -34, "size": 4.5, "rotY": -1.5708, "collider": "vehicle" },
+    { "file": "vehicles/ambulancia.glb", "x": 315, "z": -10, "size": 4.8, "rotY": -1.5708, "collider": "vehicle" },
+    { "file": "vehicles/onibus.glb", "x": 315, "z": 16, "size": 6.8, "rotY": -1.5708, "collider": "vehicle" },
+    { "file": "vehicles/caminhao.glb", "x": 315, "z": 42, "size": 6.0, "rotY": -1.5708, "collider": "vehicle" },
+    { "file": "vehicles/caminhao_bombeiros.glb", "x": 315, "z": 68, "size": 6.2, "rotY": -1.5708, "collider": "vehicle" },
+    { "file": "vehicles/caminhao_lixo.glb", "x": 315, "z": 94, "size": 5.8, "rotY": -1.5708, "collider": "vehicle" },
+    { "file": "vehicles/caminhao_pipa.glb", "x": 288, "z": 104, "size": 6.0, "rotY": 0, "collider": "vehicle" },
+    { "file": "vehicles/bicicleta.glb", "x": -96.5, "z": -59, "size": 2.1, "rotY": 0.4, "collider": "vehicle" }
+  ],
   "vehicles": [
-    {
-      "id": "drake",
-      "type": "truck",
-      "label": "Monster Truck DRAKE",
-      "enabled": true,
-      "owned": true,
-      "model": "",
-      "x": -42,
-      "z": 7.5,
-      "rotY": 1.45,
-      "targetSize": 5.2
-    },
-    {
-      "id": "motor_desa",
-      "type": "motorcycle",
-      "label": "Motor Sport Desa",
-      "enabled": true,
-      "owned": false,
-      "model": "",
-      "x": -27,
-      "z": 7.5,
-      "rotY": 1.55,
-      "targetSize": 2.2
-    },
-    {
-      "id": "taxi_jkt",
-      "type": "car",
-      "label": "Taksi Jakarta",
-      "enabled": true,
-      "owned": false,
-      "model": "",
-      "x": 42,
-      "z": -7.5,
-      "rotY": -1.57,
-      "isTaxi": true,
-      "targetSize": 4.2
-    },
-    {
-      "id": "sedan_jkt",
-      "type": "car",
-      "label": "Mobil Kota",
-      "enabled": true,
-      "owned": false,
-      "model": "",
-      "x": 112,
-      "z": -8,
-      "rotY": 1.57,
-      "color": "#2563eb",
-      "targetSize": 4.2
-    },
-    {
-      "id": "motor_jkt",
-      "type": "motorcycle",
-      "label": "Motor Balap Jakarta",
-      "enabled": true,
-      "owned": false,
-      "model": "",
-      "x": 82,
-      "z": -16,
-      "rotY": 0.4,
-      "color": "#16a34a",
-      "targetSize": 2.2
-    },
-    {
-      "id": "police_jkt",
-      "type": "police",
-      "label": "Mobil Patroli POLRI",
-      "enabled": true,
-      "owned": false,
-      "model": "",
-      "x": 68,
-      "z": 12,
-      "rotY": 1.57,
-      "isPolice": true,
-      "targetSize": 4.4
-    },
-    {
-      "id": "boat_pantai",
-      "type": "boat",
-      "label": "Speedboat Pantai",
-      "enabled": true,
-      "owned": false,
-      "model": "",
-      "x": -34,
-      "z": 132,
-      "rotY": 3.14,
-      "isBoat": true,
-      "targetSize": 5.5
-    },
-    {
-      "id": "heli_jkt",
-      "type": "helicopter",
-      "label": "Helikopter Indonesia",
-      "enabled": true,
-      "owned": false,
-      "model": "",
-      "x": 122,
-      "z": 36,
-      "rotY": -1.57,
-      "isHeli": true,
-      "targetSize": 7.8
-    }
+    { "id": "drake", "type": "truck", "label": "Monster Truck DRAKE", "enabled": true, "owned": true, "model": "", "x": -42, "z": 7.5, "rotY": 1.45, "targetSize": 5.2 },
+    { "id": "motor_desa", "type": "motorcycle", "label": "Motor Sport Desa", "enabled": true, "owned": false, "model": "", "x": -27, "z": 7.5, "rotY": 1.55, "targetSize": 2.2 },
+    { "id": "taxi_jkt", "type": "car", "label": "Taksi Jakarta", "enabled": true, "owned": false, "model": "", "x": 42, "z": -7.5, "rotY": -1.57, "isTaxi": true, "targetSize": 4.2 },
+    { "id": "sedan_jkt", "type": "car", "label": "Mobil Kota", "enabled": true, "owned": false, "model": "", "x": 112, "z": -8, "rotY": 1.57, "color": "#2563eb", "targetSize": 4.2 },
+    { "id": "motor_jkt", "type": "motorcycle", "label": "Motor Balap Jakarta", "enabled": true, "owned": false, "model": "", "x": 82, "z": -16, "rotY": 0.4, "color": "#16a34a", "targetSize": 2.2 },
+    { "id": "motor_scooter", "type": "motorcycle", "label": "Skuter Kampung", "enabled": true, "owned": false, "model": "", "x": -130, "z": 7.2, "rotY": 1.55, "targetSize": 2.0 },
+    { "id": "motor_trail", "type": "motorcycle", "label": "Motor Trail Sawah", "enabled": true, "owned": false, "model": "", "x": -150, "z": -7.2, "rotY": 1.55, "targetSize": 2.1 },
+    { "id": "police_jkt", "type": "police", "label": "Mobil Patroli POLRI", "enabled": true, "owned": false, "model": "", "x": 68, "z": 12, "rotY": 1.57, "isPolice": true, "targetSize": 4.4 },
+    { "id": "boat_pantai", "type": "boat", "label": "Speedboat Pantai", "enabled": true, "owned": false, "model": "", "x": -34, "z": 132, "rotY": 3.14, "isBoat": true, "targetSize": 5.5 },
+    { "id": "heli_jkt", "type": "helicopter", "label": "Helikopter Indonesia", "enabled": true, "owned": false, "model": "", "x": 122, "z": 36, "rotY": -1.57, "isHeli": true, "targetSize": 7.8 }
   ],
   "npcs": {
     "peacefulStart": true,
@@ -203,72 +115,16 @@
       "military": ""
     },
     "spawns": [
-      {
-        "role": "villager",
-        "x": -50,
-        "z": -14,
-        "color": "#16a34a",
-        "hp": 3
-      },
-      {
-        "role": "villager",
-        "x": -40,
-        "z": 22,
-        "color": "#d97706",
-        "hp": 3
-      },
-      {
-        "role": "villager",
-        "x": -72,
-        "z": -10,
-        "color": "#0284c7",
-        "hp": 3
-      },
-      {
-        "role": "citizen",
-        "x": 48,
-        "z": -12,
-        "color": "#7c3aed",
-        "hp": 3
-      },
-      {
-        "role": "citizen",
-        "x": 74,
-        "z": -12,
-        "color": "#ec4899",
-        "hp": 3
-      },
-      {
-        "role": "citizen",
-        "x": 102,
-        "z": 12,
-        "color": "#0d9488",
-        "hp": 3
-      },
-      {
-        "role": "police",
-        "x": 64,
-        "z": 17,
-        "hp": 5
-      },
-      {
-        "role": "police",
-        "x": 86,
-        "z": 10,
-        "hp": 5
-      },
-      {
-        "role": "military",
-        "x": -16,
-        "z": 9,
-        "hp": 7
-      },
-      {
-        "role": "military",
-        "x": 136,
-        "z": -36,
-        "hp": 7
-      }
+      { "role": "villager", "x": -50, "z": -14, "color": "#16a34a", "hp": 3 },
+      { "role": "villager", "x": -40, "z": 22, "color": "#d97706", "hp": 3 },
+      { "role": "villager", "x": -72, "z": -10, "color": "#0284c7", "hp": 3 },
+      { "role": "citizen", "x": 48, "z": -12, "color": "#7c3aed", "hp": 3 },
+      { "role": "citizen", "x": 74, "z": -12, "color": "#ec4899", "hp": 3 },
+      { "role": "citizen", "x": 102, "z": 12, "color": "#0d9488", "hp": 3 },
+      { "role": "police", "x": 64, "z": 17, "hp": 5 },
+      { "role": "police", "x": 86, "z": 10, "hp": 5 },
+      { "role": "military", "x": -16, "z": 9, "hp": 7 },
+      { "role": "military", "x": 136, "z": -36, "hp": 7 }
     ]
   },
   "textures": {
@@ -289,26 +145,13 @@
     "secondsPerGameMinute": 0.65,
     "followRealClock": true,
     "schedule": [
-      {
-        "hour": 12,
-        "label": "Dzuhur",
-        "weatherIdx": 0
-      },
-      {
-        "hour": 15,
-        "label": "Ashar",
-        "weatherIdx": 0
-      },
-      {
-        "hour": 18,
-        "label": "Maghrib",
-        "weatherIdx": 1
-      },
-      {
-        "hour": 19,
-        "label": "Isya",
-        "weatherIdx": 2
-      }
+      { "hour": 12, "label": "Dzuhur", "weatherIdx": 0 },
+      { "hour": 15, "label": "Ashar", "weatherIdx": 0 },
+      { "hour": 18, "label": "Maghrib", "weatherIdx": 1 },
+      { "hour": 19, "label": "Isya", "weatherIdx": 2 }
     ]
+  },
+  "bundledAssets": {
+    "waterTile": "./models/world/agua.glb"
   }
 }

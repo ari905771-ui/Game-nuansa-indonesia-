@@ -430,8 +430,9 @@ function buildMonas(emblemTex) {
   return g;
 }
 
-export function buildFallbackWorld(mapGroup, maxAniso = 4) {
+export function buildFallbackWorld(mapGroup, maxAniso = 4, physics = null, lodManager = null) {
   mapGroup.clear();
+  if (physics) physics.clear("builtin");
 
   const terrainTex = createTerrainTexture(maxAniso);
   const roadTex = createRoadTexture(maxAniso);
@@ -659,24 +660,44 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
     }
   }
   const bf1 = buildIndonesianFlagPole(flagTex, 7.5);
-  bf1.group.position.set(-16, 0, -7.2);
+  bf1.group.position.set(-16, getTerrainHeight(-16, -7.2), -7.2);
   bridgeGroup.add(bf1.group);
   wavingFlags.push(bf1.flag);
   const bf2 = buildIndonesianFlagPole(flagTex, 7.5);
-  bf2.group.position.set(16, 0, 7.2);
+  bf2.group.position.set(16, getTerrainHeight(16, 7.2), 7.2);
   bridgeGroup.add(bf2.group);
   wavingFlags.push(bf2.flag);
   mapGroup.add(bridgeGroup);
+
+  if (physics) {
+    // Solid bridge guardrails so actors & vehicles stay on the bridge deck over the river!
+    for (const rz of [-6.95, 6.95]) {
+      physics.addOBB({ cx: 0, cz: rz, width: 40, depth: 0.45, minY: -0.5, maxY: 4.5, tag: "builtin", kind: "fence" });
+    }
+    physics.addCylinder({ cx: -16, cz: -7.2, radius: 0.2, minY: 0, maxY: 8, tag: "builtin", kind: "pole" });
+    physics.addCylinder({ cx: 16, cz: 7.2, radius: 0.2, minY: 0, maxY: 8, tag: "builtin", kind: "pole" });
+  }
 
   // 5. DESA INDONESIA: Masjid, Sawah Padi, Rumah Kampung, Gapura Merah Putih
   const mosque = buildMosque(emblemTex, maxAniso);
   mosque.position.set(-48, 0, -28);
   mapGroup.add(mosque);
+  if (physics) {
+    // Raised tiled Mosque courtyard walkable deck (halaman)
+    physics.addWalkableDeck({ cx: -48, cz: -28, width: 20.2, depth: 18.2, topY: 0.4, surface: "halaman", speedMult: 1.0, grip: 1.0, tag: "builtin" });
+    // Solid Mosque prayer hall, minaret tower & veranda columns
+    physics.addOBB({ cx: -48, cz: -29, width: 13.2, depth: 12.2, minY: 0, maxY: 13, tag: "builtin", kind: "building" });
+    physics.addOBB({ cx: -39.8, cz: -23.5, width: 2.8, depth: 2.8, minY: 0, maxY: 16, tag: "builtin", kind: "building" });
+    for (const px of [-5.2, -1.8, 1.8, 5.2]) {
+      physics.addCylinder({ cx: -48 + px, cz: -21.6, radius: 0.38, minY: 0, maxY: 5.8, tag: "builtin", kind: "pillar" });
+    }
+  }
 
   const fDesa = buildIndonesianFlagPole(flagTex, 9.5);
   fDesa.group.position.set(-34, 0, -14);
   mapGroup.add(fDesa.group);
   wavingFlags.push(fDesa.flag);
+  if (physics) physics.addCylinder({ cx: -34, cz: -14, radius: 0.18, minY: 0, maxY: 10, tag: "builtin", kind: "pole" });
 
   // Sawah padi berundak (lush green rice paddies beside the village!)
   const riceWaterMat = new THREE.MeshStandardMaterial({ color: 0x4b9aa3, roughness: 0.18, metalness: 0.35 });
@@ -731,17 +752,26 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
     win.position.set(-2.2, 1.9, 3.42);
     h.add(win);
     mapGroup.add(h);
+    if (physics) {
+      physics.addOBB({ cx: hx, cz: hz, width: 8.1, depth: 6.9, minY: -0.2, maxY: 7.5, tag: "builtin", kind: "building" });
+    }
+    if (lodManager) lodManager.register(h, { hideDist: 230, shadowDist: 95 });
   }
 
   // 6. KOTA JAKARTA: Monas, Bundaran HI, Toko Baju, Minimarket, Warung Padang, Kantor Polisi, Helipad, Skyscrapers!
   const monas = buildMonas(emblemTex);
   monas.position.set(148, 0, -48);
   mapGroup.add(monas);
+  if (physics) {
+    physics.addWalkableDeck({ cx: 148, cz: -48, width: 46, depth: 46, topY: 0.4, surface: "halaman", speedMult: 1.02, grip: 1.0, tag: "builtin" });
+    physics.addOBB({ cx: 148, cz: -48, width: 16.4, depth: 16.4, minY: 0, maxY: 54, tag: "builtin", kind: "building" });
+  }
 
   const fMonas = buildIndonesianFlagPole(flagTex, 14);
   fMonas.group.position.set(126, 0, -30);
   mapGroup.add(fMonas.group);
   wavingFlags.push(fMonas.flag);
+  if (physics) physics.addCylinder({ cx: 126, cz: -30, radius: 0.2, minY: 0, maxY: 14, tag: "builtin", kind: "pole" });
 
   // Bundaran HI roundabout fountain
   const hiGroup = new THREE.Group();
@@ -759,6 +789,9 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
   hiPillar.position.y = 4.2;
   hiGroup.add(hiPillar);
   mapGroup.add(hiGroup);
+  if (physics) {
+    physics.addCylinder({ cx: 92, cz: 0, radius: 12.25, minY: -0.2, maxY: 9.0, tag: "builtin", kind: "building" });
+  }
 
   // Helper for labeled Jakarta shops (Toko Baju, Minimarket, Warung Padang, Kantor Polisi)
   function buildCityShop(x, z, w, h, d, wallHex, title, subtitle, bg, fg, rotY = 0) {
@@ -788,6 +821,10 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
     sign.position.set(0, h - 1.3, d / 2 + 0.16);
     sg.add(sign);
     mapGroup.add(sg);
+    if (physics) {
+      physics.addOBB({ cx: x, cz: z, width: w + 0.15, depth: d + 0.15, rotY, minY: -0.2, maxY: h + 0.5, tag: "builtin", kind: "building" });
+    }
+    if (lodManager) lodManager.register(sg, { hideDist: 260, shadowDist: 105 });
     return sg;
   }
 
@@ -842,9 +879,14 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
     t.castShadow = true;
     t.receiveShadow = true;
     mapGroup.add(t);
+    if (physics) {
+      physics.addOBB({ cx: tx, cz: tz, width: tw + 0.15, depth: td + 0.15, minY: -0.2, maxY: th + 1, tag: "builtin", kind: "building" });
+    }
+    if (lodManager) lodManager.register(t, { hideDist: 360, shadowDist: 110 });
   });
 
   // Expanded eastern Jakarta district: low-rise offices, apartments and shop blocks.
+  const outerRoofMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.82 });
   for (let row = 0; row < 3; row++) {
     for (let col = 0; col < 4; col++) {
       const bx = 246 + col * 19;
@@ -857,10 +899,17 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
       building.castShadow = true;
       building.receiveShadow = true;
       mapGroup.add(building);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(width + 0.5, 0.55, depth + 0.5), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.82 }));
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(width + 0.5, 0.55, depth + 0.5), outerRoofMat);
       roof.position.set(bx, height + 0.25, bz);
       roof.castShadow = true;
       mapGroup.add(roof);
+      if (physics) {
+        physics.addOBB({ cx: bx, cz: bz, width: width + 0.2, depth: depth + 0.2, minY: -0.2, maxY: height + 1, tag: "builtin", kind: "building" });
+      }
+      if (lodManager) {
+        lodManager.register(building, { hideDist: 340, shadowDist: 95 });
+        lodManager.register(roof, { hideDist: 340, shadowDist: 95 });
+      }
     }
   }
   const outerRoad = new THREE.Mesh(new THREE.PlaneGeometry(14, 220), roadMat);
@@ -889,6 +938,11 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
   pier.add(fPier.group);
   wavingFlags.push(fPier.flag);
   mapGroup.add(pier);
+  if (physics) {
+    // Walkable wooden pier deck (dermaga) leading cleanly from beach road out to the Speedboat!
+    physics.addWalkableDeck({ cx: -34, cz: 124, width: 6.2, depth: 32.4, topY: 1.125, surface: "dermaga", speedMult: 1.0, grip: 0.96, tag: "builtin" });
+    physics.addCylinder({ cx: -31.5, cz: 138, radius: 0.2, minY: 0.8, maxY: 7.5, tag: "builtin", kind: "pole" });
+  }
 
   // 8. Trees (Connected trunks in Desa + Palm trees along Pantai!)
   const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.94 });
@@ -903,17 +957,29 @@ export function buildFallbackWorld(mapGroup, maxAniso = 4) {
   ];
   oakSpots.forEach(([tx, tz, ts], i) => {
     const t = buildOrganicTree(barkMat, foliageMat, ts, i + 10);
-    t.position.set(tx, getTerrainHeight(tx, tz), tz);
+    const ty = getTerrainHeight(tx, tz);
+    t.position.set(tx, ty, tz);
     t.rotation.y = (i * 1.9) % (Math.PI * 2);
     mapGroup.add(t);
+    if (physics) {
+      physics.addCylinder({ cx: tx, cz: tz, radius: 0.46 * ts, minY: ty - 0.5, maxY: ty + 8 * ts, tag: "builtin", kind: "tree" });
+    }
+    if (lodManager) lodManager.register(t, { hideDist: 205, shadowDist: 70 });
   });
 
   // Palm trees along the beach shoreline
   for (let px = -120; px <= 120; px += 22) {
     if (Math.abs(px + 34) < 12) continue;
-    const p = buildPalmTree(barkMat, palmLeafMat, 0.9 + (Math.abs(px) % 3) * 0.14);
-    p.position.set(px, getTerrainHeight(px, 108), 108 + ((px * 7) % 6));
+    const sc = 0.9 + (Math.abs(px) % 3) * 0.14;
+    const pz = 108 + ((px * 7) % 6);
+    const py = getTerrainHeight(px, pz);
+    const p = buildPalmTree(barkMat, palmLeafMat, sc);
+    p.position.set(px, py, pz);
     mapGroup.add(p);
+    if (physics) {
+      physics.addCylinder({ cx: px, cz: pz, radius: 0.34 * sc, minY: py - 0.5, maxY: py + 8 * sc, tag: "builtin", kind: "tree" });
+    }
+    if (lodManager) lodManager.register(p, { hideDist: 210, shadowDist: 70 });
   }
 
   // Instanced grass tufts in Desa meadow

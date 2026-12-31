@@ -24,7 +24,6 @@ import {
 } from "./game/world.js";
 import { createCharacterRig, normalizeMapModel, applyAnimeShader } from "./game/rig.js";
 import { createAudioEngine } from "./game/audio.js";
-import { createLivingWorldSystems } from "./game/living-world.js";
 import {
   saveGlbAsset,
   loadGlbAsset,
@@ -48,6 +47,8 @@ import {
   normalizePropModel,
   applyCustomWorldTextures,
 } from "./game/archive.js";
+import { createPhysicsWorld, createFixedStepper } from "./game/physics.js";
+import { optimizeModelForMobile, createDistanceLodManager, isMobileGpu } from "./game/optimize.js";
 
 // Bundled GTA-style Indonesian artworks for Menu, Load & Loading screens (zero 404s!)
 import artDesa from "./assets/images/menu_desa_artwork_1798647515842.jpg";
@@ -93,12 +94,13 @@ const container = document.getElementById("canvas-container");
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.12, 720);
 
+const isMobile = isMobileGpu();
 const renderer = new THREE.WebGLRenderer({
-  antialias: !isSoftwareGl,
+  antialias: !isSoftwareGl && !isMobile,
   powerPreference: "high-performance",
 });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
 renderer.shadowMap.enabled = !isSoftwareGl;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -106,7 +108,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = WEATHER_PRESETS[0].exposure;
 container.appendChild(renderer.domElement);
 
-const maxAniso = renderer.capabilities.getMaxAnisotropy();
+const maxAniso = isSoftwareGl ? 1 : Math.min(isMobile ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
 
 // PBR Studio Environment Map for crisp metal/glass/water reflections
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
@@ -176,13 +178,16 @@ const npcGroup = new THREE.Group();
 const vehicleGroup = new THREE.Group();
 scene.add(mapGroup, vehicleGroup, player, npcGroup);
 
-let worldRefs = buildFallbackWorld(mapGroup, maxAniso);
+// Physics (spatial-hash OBB/cylinder shape colliders + walkable decks) & Android LOD manager
+const physics = createPhysicsWorld(18);
+const lodManager = createDistanceLodManager();
+const fixedStepper = createFixedStepper(1 / 60, 3);
+
+let worldRefs = buildFallbackWorld(mapGroup, maxAniso, physics, lodManager);
 let usingCustomMap = false;
 const worldAssetGroup = new THREE.Group();
 worldAssetGroup.name = "BundledIndonesianWorldAssets";
 let worldAssetLoadToken = 0;
-let worldAssetColliders = [];
-let customMapColliders = [];
 let customMapBaseScale = 1;
 let customMapModel = null;
 let carterScaleMult = Number(savedPrefs.carterScaleMult) || 1.0;
@@ -255,72 +260,131 @@ function getGroundY(x, z, refY = 0) {
 }
 
 
-const WORLD_PROP_SPECS = [
-  { file: "barco_pesca.glb", x: -0.8, z: 52, size: 5.2, water: true, rotY: Math.PI / 2 },
-  { file: "canoa.glb", x: -128, z: 5, size: 4.2, water: true, rotY: 0.45 },
-  { file: "trapiche.glb", x: -13.4, z: 62, size: 7.5, rotY: Math.PI / 2, solid: true },
-  { file: "boia_rio.glb", x: 2.8, z: -48, size: 1.6, water: true },
-  { file: "capivara.glb", x: -127, z: -16, size: 1.8 },
-  { file: "garca.glb", x: -138, z: -45, size: 1.8 },
-  { file: "casa_simples.glb", x: -174, z: -43, size: 10, solid: true },
-  { file: "casa_madeira_sul.glb", x: -164, z: 24, size: 11, solid: true },
-  { file: "sede_sitio.glb", x: -194, z: -10, size: 13, solid: true },
-  { file: "loja_sederhana.glb", x: -104, z: -62, size: 8.5, solid: true },
-  { file: "buriti.glb", x: -147, z: -60, size: 7.2, solid: true },
-  { file: "buriti.glb", x: -126, z: 48, size: 7.2, solid: true },
-  { file: "pedras.glb", x: -126, z: -14, size: 4.2, solid: true },
-  { file: "arbustos.glb", x: -119, z: 60, size: 3.8 },
-  { file: "horta.glb", x: -94, z: 54, size: 5.4 },
-  { file: "margem_reta.glb", x: -125, z: -32, size: 5.2, rotY: Math.PI / 2 },
-  { file: "margem_canto.glb", x: -140, z: -10, size: 5.2, rotY: 0.5 },
-  { file: "areia.glb", x: -34, z: 108, size: 9.5 },
-  { file: "vehicles/carro.glb", x: 315, z: -82, size: 4.5, solid: true },
-  { file: "vehicles/taxi.glb", x: 315, z: -58, size: 4.5, solid: true },
-  { file: "vehicles/carro_eletrico.glb", x: 315, z: -34, size: 4.5, solid: true },
-  { file: "vehicles/ambulancia.glb", x: 315, z: -10, size: 4.8, solid: true },
-  { file: "vehicles/onibus.glb", x: 315, z: 16, size: 6.8, solid: true },
-  { file: "vehicles/caminhao.glb", x: 315, z: 42, size: 6.0, solid: true },
-  { file: "vehicles/caminhao_bombeiros.glb", x: 315, z: 68, size: 6.2, solid: true },
-  { file: "vehicles/caminhao_lixo.glb", x: 315, z: 94, size: 5.8, solid: true },
-  { file: "vehicles/caminhao_pipa.glb", x: 288, z: 116, size: 6.0, solid: true },
-  { file: "vehicles/bicicleta.glb", x: -105, z: -68, size: 2.2, solid: true },
+function getSurface(x, z, refY = 0) {
+  const base = getGroundY(x, z, refY);
+  return physics.getSurfaceInfo(x, z, refY, base, WATER_LEVEL, usingCustomMap);
+}
+
+// Carefully aligned, non-overlapping bundled GLB props (relative paths for GitHub Pages & Android APK!)
+const DEFAULT_WORLD_PROP_SPECS = [
+  { file: "barco_pesca.glb", x: -0.8, z: 52, size: 5.2, water: true, rotY: Math.PI / 2, collider: "none" },
+  { file: "canoa.glb", x: -130, z: 6, size: 4.2, water: true, rotY: 0.45, collider: "none" },
+  { file: "trapiche.glb", x: -13.2, z: 62, size: 7.8, rotY: Math.PI / 2, collider: "walkable", deckTopY: 0.55 },
+  { file: "boia_rio.glb", x: 3.4, z: -48, size: 1.6, water: true, collider: "none" },
+  { file: "capivara.glb", x: -118, z: -22, size: 1.85, rotY: 0.8, collider: "none" },
+  { file: "garca.glb", x: -138, z: -46, size: 1.85, rotY: -0.4, collider: "none" },
+  { file: "casa_simples.glb", x: -174, z: -43, size: 10, rotY: 0, collider: "building" },
+  { file: "casa_madeira_sul.glb", x: -164, z: 24, size: 11, rotY: Math.PI * 0.5, collider: "building" },
+  { file: "sede_sitio.glb", x: -194, z: -10, size: 13, rotY: Math.PI * 0.5, collider: "building" },
+  { file: "loja_sederhana.glb", x: -104, z: -62, size: 8.5, rotY: 0, collider: "building" },
+  { file: "buriti.glb", x: -147, z: -60, size: 7.5, collider: "tree" },
+  { file: "buriti.glb", x: -126, z: 48, size: 7.5, collider: "tree" },
+  { file: "pedras.glb", x: -127, z: -12, size: 4.0, collider: "rock" },
+  { file: "arbustos.glb", x: -119, z: 60, size: 3.6, collider: "none" },
+  { file: "horta.glb", x: -94, z: 54, size: 5.4, collider: "none" },
+  { file: "margem_reta.glb", x: -125, z: -32, size: 5.2, rotY: Math.PI / 2, yOffset: -0.1, collider: "none" },
+  { file: "margem_canto.glb", x: -140, z: -10, size: 5.2, rotY: 0.5, yOffset: -0.1, collider: "none" },
+  { file: "areia.glb", x: -17, z: 108, size: 9.2, yOffset: -0.06, collider: "none" },
+  { file: "vehicles/carro.glb", x: 315, z: -82, size: 4.5, rotY: -Math.PI / 2, collider: "vehicle" },
+  { file: "vehicles/taxi.glb", x: 315, z: -58, size: 4.5, rotY: -Math.PI / 2, collider: "vehicle" },
+  { file: "vehicles/carro_eletrico.glb", x: 315, z: -34, size: 4.5, rotY: -Math.PI / 2, collider: "vehicle" },
+  { file: "vehicles/ambulancia.glb", x: 315, z: -10, size: 4.8, rotY: -Math.PI / 2, collider: "vehicle" },
+  { file: "vehicles/onibus.glb", x: 315, z: 16, size: 6.8, rotY: -Math.PI / 2, collider: "vehicle" },
+  { file: "vehicles/caminhao.glb", x: 315, z: 42, size: 6.0, rotY: -Math.PI / 2, collider: "vehicle" },
+  { file: "vehicles/caminhao_bombeiros.glb", x: 315, z: 68, size: 6.2, rotY: -Math.PI / 2, collider: "vehicle" },
+  { file: "vehicles/caminhao_lixo.glb", x: 315, z: 94, size: 5.8, rotY: -Math.PI / 2, collider: "vehicle" },
+  { file: "vehicles/caminhao_pipa.glb", x: 288, z: 104, size: 6.0, rotY: 0, collider: "vehicle" },
+  { file: "vehicles/bicicleta.glb", x: -96.5, z: -59, size: 2.1, rotY: 0.4, collider: "vehicle" },
 ];
 
 const worldAssetCache = new Map();
+const _tmpBox = new THREE.Box3();
+const _tmpSize = new THREE.Vector3();
+const _tmpCenter = new THREE.Vector3();
+
 async function loadBundledWorldAssets() {
   const token = ++worldAssetLoadToken;
   worldAssetGroup.clear();
-  worldAssetColliders = [];
+  physics.clear("worldAsset");
   if (usingCustomMap) return;
   if (worldAssetGroup.parent !== mapGroup) mapGroup.add(worldAssetGroup);
-  await Promise.all(WORLD_PROP_SPECS.map(async (spec) => {
-    try {
-      const url = `./models/world/${spec.file}`;
-      if (!worldAssetCache.has(url)) worldAssetCache.set(url, loader.loadAsync(url).then((gltf) => gltf.scene));
-      const base = await worldAssetCache.get(url);
-      if (token !== worldAssetLoadToken || usingCustomMap) return;
-      const prop = normalizePropModel(base.clone(true), spec.size);
-      prop.position.set(spec.x, spec.water ? WATER_LEVEL + 0.09 : getGroundY(spec.x, spec.z, 0) + (spec.yOffset || 0), spec.z);
-      prop.rotation.y = spec.rotY || 0;
-      applyAnimeShader(prop);
-      prop.traverse((obj) => {
-        if (!obj.isMesh) return;
-        obj.castShadow = true;
-        obj.receiveShadow = true;
-      });
-      worldAssetGroup.add(prop);
-      if (spec.solid) {
-        prop.updateMatrixWorld(true);
-        const bounds = new THREE.Box3().setFromObject(prop);
-        const center = bounds.getCenter(new THREE.Vector3());
-        const size = bounds.getSize(new THREE.Vector3());
-        worldAssetColliders.push({ x: center.x, z: center.z, radius: Math.max(size.x, size.z) * 0.42 });
+
+  const specs = Array.isArray(gameManifest?.worldProps) && gameManifest.worldProps.length
+    ? gameManifest.worldProps
+    : DEFAULT_WORLD_PROP_SPECS;
+
+  // Batched loading (4 concurrent GLBs) to keep Android WebView memory spikes low!
+  const batchSize = isMobile ? 3 : 5;
+  for (let i = 0; i < specs.length; i += batchSize) {
+    if (token !== worldAssetLoadToken || usingCustomMap) return;
+    const chunk = specs.slice(i, i + batchSize);
+    await Promise.all(chunk.map(async (spec) => {
+      try {
+        const cleanFile = String(spec.file || "").replace(/^\.?\//, "");
+        const url = cleanFile.startsWith("models/") ? `./${cleanFile}` : `./models/world/${cleanFile}`;
+        if (!worldAssetCache.has(url)) {
+          worldAssetCache.set(url, loader.loadAsync(url).then((gltf) => {
+            optimizeModelForMobile(gltf.scene, { maxAniso, isSoftwareGl });
+            return gltf.scene;
+          }));
+        }
+        const base = await worldAssetCache.get(url);
+        if (token !== worldAssetLoadToken || usingCustomMap) return;
+
+        const prop = normalizePropModel(base.clone(true), spec.size || 4.0);
+        const groundY = spec.water ? WATER_LEVEL + 0.08 : getTerrainHeight(spec.x, spec.z);
+        prop.position.set(spec.x, groundY + (spec.yOffset || 0), spec.z);
+        prop.rotation.y = spec.rotY || 0;
+        applyAnimeShader(prop);
+        optimizeModelForMobile(prop, {
+          maxAniso,
+          isSoftwareGl,
+          castShadow: spec.collider !== "none",
+          receiveShadow: true,
+        });
+        worldAssetGroup.add(prop);
+
+        // Register exact shape-following colliders or walkable deck!
+        const cType = spec.collider || (spec.solid ? "building" : "none");
+        if (cType === "walkable") {
+          prop.updateMatrixWorld(true);
+          _tmpBox.setFromObject(prop);
+          _tmpBox.getSize(_tmpSize);
+          _tmpBox.getCenter(_tmpCenter);
+          physics.addWalkableDeck({
+            cx: _tmpCenter.x,
+            cz: _tmpCenter.z,
+            width: _tmpSize.x,
+            depth: _tmpSize.z,
+            rotY: spec.rotY || 0,
+            topY: _tmpBox.min.y + (spec.deckTopY || Math.min(0.65, _tmpSize.y * 0.45)),
+            surface: "dermaga",
+            speedMult: 1.0,
+            grip: 0.96,
+            tag: "worldAsset",
+          });
+        } else if (cType === "building" || cType === "tree" || cType === "rock" || cType === "vehicle") {
+          physics.addCollidersFromObject(prop, {
+            tag: "worldAsset",
+            mode: cType === "tree" ? "tree" : cType === "vehicle" ? "vehicle" : "prop",
+            kind: cType,
+            rotY: spec.rotY || 0,
+          });
+        }
+
+        lodManager.register(prop, {
+          hideDist: cType === "building" ? 260 : cType === "vehicle" ? 210 : 175,
+          shadowDist: isMobile ? 55 : 85,
+        });
+      } catch (err) {
+        console.warn(`World GLB gagal dimuat: ${spec.file}`, err);
       }
-    } catch (err) {
-      console.warn(`World GLB gagal dimuat: ${spec.file}`, err);
-    }
-  }));
-  if (token === worldAssetLoadToken) worldAssetGroup.visible = !usingCustomMap;
+    }));
+  }
+  if (token === worldAssetLoadToken) {
+    worldAssetGroup.visible = !usingCustomMap;
+    lodManager.update(camera.position, 0, true);
+  }
 }
 
 void loadBundledWorldAssets();
@@ -498,10 +562,11 @@ for (let i = 0; i < npcSpecs.length; i++) {
       : buildNpc(s.color);
   applyAnimeShader(mesh);
   const ny = getGroundY(s.x, s.z, 0);
-  mesh.position.set(s.x, ny, s.z);
+  const safeNpc = physics.resolveCircle(s.x, s.z, ny, 0.52, 1.75);
+  mesh.position.set(safeNpc.x, getGroundY(safeNpc.x, safeNpc.z, ny), safeNpc.z);
   mesh.userData = {
     role: s.role,
-    home: new THREE.Vector3(s.x, ny, s.z),
+    home: new THREE.Vector3(safeNpc.x, mesh.position.y, safeNpc.z),
     phase: i * 1.4,
     animTime: i * 0.73,
     hp: s.hp,
@@ -592,22 +657,6 @@ function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (el.style.display = "none"), 2600);
 }
-
-const livingWorld = createLivingWorldSystems({
-  player,
-  npcs,
-  vehicles,
-  audio,
-  toast,
-  getMoney: () => money,
-  setMoney: value => { money = Math.max(0, Math.floor(value)); },
-  getHealth: () => health,
-  setHealth: value => { health = Math.max(0, Math.min(100, value)); },
-  updateHud: () => updateStatsHud(),
-  getWeatherIndex: () => weatherIdx,
-  setWeatherIndex: value => { weatherIdx = value; },
-  applyWeather,
-});
 
 let saveIndTimer = 0;
 function flashSavedIndicator(text = "● Auto-Saved") {
@@ -779,6 +828,7 @@ async function refreshGlbChips() {
 
 function applyLoadedCarter(gltf, label) {
   player.clear();
+  optimizeModelForMobile(gltf.scene, { maxAniso, isSoftwareGl });
   playerRig = createCharacterRig(gltf.scene, gltf.animations || [], 1.78, true);
   playerRig.setScaleMultiplier(carterScaleMult);
   applyAnimeShader(playerRig.modelRoot);
@@ -791,40 +841,24 @@ function applyLoadedCarter(gltf, label) {
 
 function applyLoadedMap(gltf, label, targetSize = 420, spawn = null) {
   worldAssetLoadToken++;
-  worldAssetColliders = [];
-  customMapColliders = [];
+  physics.clear();
+  lodManager.clear();
   mapGroup.clear();
+  optimizeModelForMobile(gltf.scene, { maxAniso, isSoftwareGl, receiveShadow: true, castShadow: !isMobile });
   const res = normalizeMapModel(gltf, targetSize);
   customMapBaseScale = res.baseScale;
   customMapModel = res.model;
   customMapModel.scale.setScalar(customMapBaseScale * mapScaleMult);
   mapGroup.add(res.model);
-  // Static collision bounds for solid custom-map architecture (walls/buildings).
-  res.model.updateMatrixWorld(true);
-  const meshBounds = new THREE.Box3();
-  const meshSize = new THREE.Vector3();
-  res.model.traverse((obj) => {
-    if (!obj.isMesh || !obj.geometry) return;
-    if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
-    meshBounds.setFromObject(obj);
-    if (meshBounds.isEmpty()) return;
-    meshBounds.getSize(meshSize);
-    const sx = meshSize.x, sy = meshSize.y, sz = meshSize.z;
-    // Ignore roads/ground, tiny details, and huge combined meshes.
-    if (sy < 0.55 || sy > 28 || sx < 0.18 || sz < 0.18 || sx > 30 || sz > 30) return;
-    customMapColliders.push({
-      minX: meshBounds.min.x, maxX: meshBounds.max.x,
-      minZ: meshBounds.min.z, maxZ: meshBounds.max.z,
-      minY: meshBounds.min.y, maxY: meshBounds.max.y,
-    });
-  });
+  // Extract shape-following solid wall/building colliders from the imported custom map!
+  physics.addCollidersFromObject(res.model, { tag: "customMap", mode: "customMap", kind: "building" });
   worldRefs = { waterTex: null, wavingFlags: [] };
   usingCustomMap = true;
   _groundCache.clear();
   player.position.set(spawn?.x ?? 0, 0, spawn?.z ?? 0);
   if (typeof spawn?.rotY === "number") player.rotation.y = spawn.rotY;
   regroundAllEntities();
-  if (inGameplay) toast(`${label} aktif & tersimpan`);
+  if (inGameplay) toast(`${label} aktif & tersimpan (${physics.getColliderCount()} collider)`);
 }
 
 function populateMapSelectors() {
@@ -856,8 +890,10 @@ async function switchArchiveMap(mapId) {
   if (entry.type === "builtin") {
     usingCustomMap = false;
     customMapModel = null;
+    lodManager.clear();
+    physics.clear();
     mapGroup.clear();
-    worldRefs = buildFallbackWorld(mapGroup, maxAniso);
+    worldRefs = buildFallbackWorld(mapGroup, maxAniso, physics, lodManager);
     void loadBundledWorldAssets();
     await applyCustomWorldTextures(mapGroup, gameManifest.textures, maxAniso);
     _groundCache.clear();
@@ -1049,6 +1085,11 @@ async function bootSavedAssets() {
   await applyArchiveVehicleOverrides(gameManifest);
   await applyArchiveNpcOverrides(gameManifest);
 
+  // Refresh bundled GLB props if manifest.json defines custom worldProps
+  if (!usingCustomMap && Array.isArray(gameManifest.worldProps) && gameManifest.worldProps.length) {
+    void loadBundledWorldAssets();
+  }
+
   populateMapSelectors();
   await refreshGlbChips();
   updateStatsHud();
@@ -1126,8 +1167,11 @@ function toggleVehicle() {
     document.getElementById("heli-controls").style.display = "none";
     const exitX = v.group.position.x + Math.cos(v.group.rotation.y) * 2.8;
     const exitZ = v.group.position.z - Math.sin(v.group.rotation.y) * 2.8;
-    const exitY = v.isBoat ? Math.max(WATER_LEVEL + 0.25, getGroundY(exitX, exitZ, v.group.position.y)) : getGroundY(exitX, exitZ, v.group.position.y);
-    player.position.set(exitX, exitY, exitZ);
+    const rawSurf = getSurface(exitX, exitZ, v.group.position.y);
+    const safeExit = physics.resolveCircle(exitX, exitZ, rawSurf.y, 0.5, 1.78);
+    const exitSurf = getSurface(safeExit.x, safeExit.z, v.group.position.y);
+    const exitY = v.isBoat ? Math.max(WATER_LEVEL + 0.25, exitSurf.y) : exitSurf.y;
+    player.position.set(safeExit.x, exitY, safeExit.z);
     vehicleSpeed = 0;
     heliVertSpeed = 0;
     audio.playVehicleDoor();
@@ -1444,7 +1488,9 @@ document.getElementById("btn-reset-map").onclick = async () => {
   await deleteGlbAsset("map");
   usingCustomMap = false;
   customMapModel = null;
-  worldRefs = buildFallbackWorld(mapGroup, maxAniso);
+  lodManager.clear();
+  physics.clear();
+  worldRefs = buildFallbackWorld(mapGroup, maxAniso, physics, lodManager);
   void loadBundledWorldAssets();
   _groundCache.clear();
   regroundAllEntities();
@@ -1543,6 +1589,8 @@ document.getElementById("map-scale").oninput = (e) => {
   if (usingCustomMap && customMapModel) {
     customMapModel.scale.setScalar(customMapBaseScale * mapScaleMult);
     customMapModel.updateMatrixWorld(true);
+    physics.clear("customMap");
+    physics.addCollidersFromObject(customMapModel, { tag: "customMap", mode: "customMap", kind: "building" });
     _groundCache.clear();
     regroundAllEntities();
   }
@@ -1767,7 +1815,7 @@ let frameId = 0;
 let prevHorizSpeed = 0;
 let prevPlayerRotY = player.rotation.y;
 
-function resolveActorOverlaps(actor, radius = 0.48) {
+function resolveActorOverlaps(actor, radius = 0.48, height = 1.78, ignoreKind = "") {
   const pushFrom = (other, otherRadius) => {
     if (!other || other === actor || other.visible === false) return;
     const dx = actor.position.x - other.position.x;
@@ -1782,42 +1830,17 @@ function resolveActorOverlaps(actor, radius = 0.48) {
   };
   for (const npc of npcs) pushFrom(npc, 0.48);
   for (const vehicle of vehicles) {
-    if (vehicle.group !== actor) pushFrom(vehicle.group, vehicle.type === "motorcycle" ? 0.72 : vehicle.isBoat ? 1.6 : 1.25);
-  }
-  if (actor !== player && player.visible && !activeVehicle) pushFrom(player, 0.5);
-  // Prevent Carter and NPCs from passing through custom-map walls/buildings.
-  for (const collider of customMapColliders) {
-    const actorBottom = actor.position.y;
-    const actorTop = actorBottom + (actor === player ? 1.75 : 1.65);
-    if (actorTop < collider.minY || actorBottom > collider.maxY + 0.15) continue;
-    const insideX = actor.position.x >= collider.minX && actor.position.x <= collider.maxX;
-    const insideZ = actor.position.z >= collider.minZ && actor.position.z <= collider.maxZ;
-    const dx = insideX ? Math.min(actor.position.x - collider.minX, collider.maxX - actor.position.x) : 0;
-    const dz = insideZ ? Math.min(actor.position.z - collider.minZ, collider.maxZ - actor.position.z) : 0;
-    const gapX = insideX ? dx + radius : Math.max(collider.minX - actor.position.x, actor.position.x - collider.maxX);
-    const gapZ = insideZ ? dz + radius : Math.max(collider.minZ - actor.position.z, actor.position.z - collider.maxZ);
-    if (!insideX && !insideZ && Math.hypot(gapX, gapZ) >= radius) continue;
-    if (gapX <= gapZ) {
-      actor.position.x = actor.position.x < (collider.minX + collider.maxX) * 0.5
-        ? collider.minX - radius : collider.maxX + radius;
-    } else {
-      actor.position.z = actor.position.z < (collider.minZ + collider.maxZ) * 0.5
-        ? collider.minZ - radius : collider.maxZ + radius;
+    if (vehicle.group !== actor && vehicle.group.visible) {
+      pushFrom(vehicle.group, vehicle.type === "motorcycle" ? 0.72 : vehicle.isBoat ? 1.65 : 1.32);
     }
   }
-  for (const collider of worldAssetColliders) {
-    const dx = actor.position.x - collider.x;
-    const dz = actor.position.z - collider.z;
-    const minDist = radius + collider.radius;
-    const d2 = dx * dx + dz * dz;
-    if (d2 >= minDist * minDist) continue;
-    const d = Math.sqrt(Math.max(d2, 0.0001));
-    const nx = d2 < 0.0001 ? 1 : dx / d;
-    const nz = d2 < 0.0001 ? 0 : dz / d;
-    const push = minDist - d;
-    actor.position.x += nx * push;
-    actor.position.z += nz * push;
-  }
+  if (actor !== player && player.visible && !activeVehicle) pushFrom(player, 0.5);
+
+  // Shape-following spatial-hash collision against ALL buildings, houses, fences, trees, bridge rails & GLB props!
+  const hitRes = physics.resolveCircle(actor.position.x, actor.position.z, actor.position.y, radius, height, ignoreKind);
+  actor.position.x = hitRes.x;
+  actor.position.z = hitRes.z;
+  return hitRes;
 }
 
 function afterDraw(cb) {
@@ -1867,7 +1890,6 @@ function tick() {
   }
 
   if (inGameplay && !paused) {
-    livingWorld.tick(dt, gameMinutes, wanted);
     autoSaveTimer += dt;
     if (autoSaveTimer >= 14) {
       autoSaveTimer = 0;
@@ -1900,117 +1922,140 @@ function tick() {
     if (activeVehicle) {
       const v = activeVehicle;
       const throttle = -moveFwd;
-      const targetSpeed = throttle * (isSprinting ? v.maxSpeed : v.maxSpeed * 0.65);
-      vehicleSpeed = THREE.MathUtils.damp(vehicleSpeed, targetSpeed, 3.0, dt);
-      vehicleSteer = THREE.MathUtils.damp(vehicleSteer, -moveSide * 0.45, 9, dt);
+      const surf = getSurface(v.group.position.x, v.group.position.z, v.group.position.y);
+      const speedCap = v.isBoat || v.isHeli ? v.maxSpeed : v.maxSpeed * surf.speedMult;
+      const targetSpeed = throttle * (isSprinting ? speedCap : speedCap * 0.65);
 
-      if (v.isHeli) {
-        // Helicopter free flight over Desa, Jakarta, & Laut 3D!
-        const climb = (keys.Space || heliUpHeld ? 1 : 0) - (keys.ControlLeft || keys.KeyC || heliDownHeld ? 1 : 0);
-        heliVertSpeed = THREE.MathUtils.damp(heliVertSpeed, climb * 12, 3.6, dt);
-        v.obj.mainRotor.rotation.y += dt * 26;
-        v.obj.tailRotor.rotation.x += dt * 34;
+      fixedStepper.step(dt, (stepDt) => {
+        vehicleSpeed = THREE.MathUtils.damp(vehicleSpeed, targetSpeed, 3.0 * surf.grip, stepDt);
+        vehicleSteer = THREE.MathUtils.damp(vehicleSteer, -moveSide * 0.45, 9, stepDt);
 
-        v.group.rotation.y += -moveSide * dt * 1.4;
-        v.group.position.x += Math.sin(v.group.rotation.y) * vehicleSpeed * dt;
-        v.group.position.z += Math.cos(v.group.rotation.y) * vehicleSpeed * dt;
-        const minY = getGroundY(v.group.position.x, v.group.position.z, v.group.position.y);
-        v.group.position.y = Math.max(minY, Math.min(95, v.group.position.y + heliVertSpeed * dt));
-        v.obj.chassis.rotation.x = THREE.MathUtils.damp(v.obj.chassis.rotation.x, THREE.MathUtils.clamp(vehicleSpeed * 0.012, -0.22, 0.22), 5, dt);
-        v.obj.chassis.rotation.z = THREE.MathUtils.damp(v.obj.chassis.rotation.z, moveSide * 0.2, 5, dt);
-      } else if (v.isBoat) {
-        // Speedboat floating smoothly on 3D Ocean & River
-        if (Math.abs(vehicleSpeed) > 0.15) {
-          v.group.rotation.y += -moveSide * dt * 1.35 * (vehicleSpeed >= 0 ? 1 : -1);
-          const nx = v.group.position.x + Math.sin(v.group.rotation.y) * vehicleSpeed * dt;
-          const nz = v.group.position.z + Math.cos(v.group.rotation.y) * vehicleSpeed * dt;
-          if (nz > 115 || Math.abs(nx) < 10) {
-            v.group.position.x = nx;
-            v.group.position.z = nz;
-          } else {
-            vehicleSpeed *= 0.4;
+        if (v.isHeli) {
+          const climb = (keys.Space || heliUpHeld ? 1 : 0) - (keys.ControlLeft || keys.KeyC || heliDownHeld ? 1 : 0);
+          heliVertSpeed = THREE.MathUtils.damp(heliVertSpeed, climb * 12, 3.6, stepDt);
+          v.obj.mainRotor.rotation.y += stepDt * 26;
+          v.obj.tailRotor.rotation.x += stepDt * 34;
+
+          v.group.rotation.y += -moveSide * stepDt * 1.4;
+          v.group.position.x += Math.sin(v.group.rotation.y) * vehicleSpeed * stepDt;
+          v.group.position.z += Math.cos(v.group.rotation.y) * vehicleSpeed * stepDt;
+          const minY = getSurface(v.group.position.x, v.group.position.z, v.group.position.y).y;
+          v.group.position.y = Math.max(minY, Math.min(95, v.group.position.y + heliVertSpeed * stepDt));
+          v.obj.chassis.rotation.x = THREE.MathUtils.damp(v.obj.chassis.rotation.x, THREE.MathUtils.clamp(vehicleSpeed * 0.012, -0.22, 0.22), 5, stepDt);
+          v.obj.chassis.rotation.z = THREE.MathUtils.damp(v.obj.chassis.rotation.z, moveSide * 0.2, 5, stepDt);
+        } else if (v.isBoat) {
+          if (Math.abs(vehicleSpeed) > 0.15) {
+            v.group.rotation.y += -moveSide * stepDt * 1.35 * (vehicleSpeed >= 0 ? 1 : -1);
+            const nx = v.group.position.x + Math.sin(v.group.rotation.y) * vehicleSpeed * stepDt;
+            const nz = v.group.position.z + Math.cos(v.group.rotation.y) * vehicleSpeed * stepDt;
+            if (nz > 115 || Math.abs(nx) < 10) {
+              v.group.position.x = nx;
+              v.group.position.z = nz;
+            } else {
+              vehicleSpeed *= 0.4;
+            }
+            if (v.obj.prop) v.obj.prop.rotation.z += stepDt * vehicleSpeed * 2.5;
           }
-          if (v.obj.prop) v.obj.prop.rotation.z += dt * vehicleSpeed * 2.5;
-        }
-        v.group.position.y = WATER_LEVEL + 0.35 + Math.sin(elapsedTime * 2.6) * 0.14;
-        v.obj.chassis.rotation.z = Math.sin(elapsedTime * 1.9) * 0.05 + moveSide * 0.08;
-      } else {
-        // Land vehicles: Monster Truck, City Car, Police Patrol, Sport Motorcycle
-        for (const fg of v.obj.frontSteerGroups || []) fg.rotation.y = vehicleSteer;
-        if (Math.abs(vehicleSpeed) > 0.15) {
-          const dirSign = vehicleSpeed >= 0 ? 1 : -1;
-          const turnRate = v.type === "motorcycle" ? 1.85 : 1.45;
-          v.group.rotation.y += -moveSide * dt * turnRate * dirSign;
-          v.group.position.x += Math.sin(v.group.rotation.y) * vehicleSpeed * dt;
-          v.group.position.z += Math.cos(v.group.rotation.y) * vehicleSpeed * dt;
-          for (const wg of v.obj.wheelGroups || []) {
-            wg.rotation.x += vehicleSpeed * dt * (v.type === "truck" ? 1.05 : 2.1);
+          v.group.position.y = WATER_LEVEL + 0.35 + Math.sin(elapsedTime * 2.6) * 0.14;
+          v.obj.chassis.rotation.z = Math.sin(elapsedTime * 1.9) * 0.05 + moveSide * 0.08;
+        } else {
+          for (const fg of v.obj.frontSteerGroups || []) fg.rotation.y = vehicleSteer;
+          if (Math.abs(vehicleSpeed) > 0.15) {
+            const dirSign = vehicleSpeed >= 0 ? 1 : -1;
+            const turnRate = (v.type === "motorcycle" ? 1.85 : 1.45) * Math.max(0.7, surf.grip);
+            v.group.rotation.y += -moveSide * stepDt * turnRate * dirSign;
+            v.group.position.x += Math.sin(v.group.rotation.y) * vehicleSpeed * stepDt;
+            v.group.position.z += Math.cos(v.group.rotation.y) * vehicleSpeed * stepDt;
+            for (const wg of v.obj.wheelGroups || []) {
+              wg.rotation.x += vehicleSpeed * stepDt * (v.type === "truck" ? 1.05 : 2.1);
+            }
+          }
+          const gSurf = getSurface(v.group.position.x, v.group.position.z, v.group.position.y);
+          v.group.position.y = THREE.MathUtils.damp(v.group.position.y, Math.max(WATER_LEVEL - 0.1, gSurf.y), 14, stepDt);
+          v.obj.chassis.position.y = Math.sin(elapsedTime * 11) * Math.min(0.05, Math.abs(vehicleSpeed) * 0.003);
+          if (v.type === "motorcycle") {
+            v.obj.chassis.rotation.z = THREE.MathUtils.damp(v.obj.chassis.rotation.z, -moveSide * 0.28 * Math.min(1, Math.abs(vehicleSpeed) / 10), 8, stepDt);
           }
         }
-        const groundY = getGroundY(v.group.position.x, v.group.position.z, v.group.position.y);
-        v.group.position.y = THREE.MathUtils.damp(v.group.position.y, Math.max(WATER_LEVEL - 0.1, groundY), 12, dt);
-        v.obj.chassis.position.y = Math.sin(elapsedTime * 11) * Math.min(0.05, Math.abs(vehicleSpeed) * 0.003);
-        if (v.type === "motorcycle") {
-          v.obj.chassis.rotation.z = THREE.MathUtils.damp(v.obj.chassis.rotation.z, -moveSide * 0.28 * Math.min(1, Math.abs(vehicleSpeed) / 10), 8, dt);
-        }
-      }
 
-      resolveActorOverlaps(v.group, v.isBoat ? 1.4 : v.type === "motorcycle" ? 0.82 : 1.25);
+        const vRad = v.isBoat ? 1.5 : v.type === "motorcycle" ? 0.78 : v.isHeli ? 2.4 : 1.42;
+        const vH = v.isHeli ? 3.2 : 2.1;
+        const hit = resolveActorOverlaps(v.group, vRad, vH, v.isBoat ? "water" : "");
+        if (hit && hit.hit) {
+          // Damp speed realistically on wall/tree/rail impact so vehicles slide cleanly without clipping!
+          const fx = Math.sin(v.group.rotation.y);
+          const fz = Math.cos(v.group.rotation.y);
+          const headOn = Math.abs(fx * hit.nx + fz * hit.nz);
+          vehicleSpeed *= Math.max(0.18, 1.0 - headOn * 0.78);
+        }
+      });
+
       yaw = THREE.MathUtils.damp(yaw, v.group.rotation.y + Math.PI, Math.abs(vehicleSpeed) > 1 ? 2.4 : 0.4, dt);
       player.position.copy(v.group.position);
       vehiclePrompt.style.display = "flex";
       document.getElementById("vp-title").textContent = "Keluar dari";
       document.getElementById("vp-sub").textContent = v.label;
     } else {
-      // On-foot third-person GTA-style locomotion
-      if (moving) {
-        const fwdX = -Math.sin(yaw);
-        const fwdZ = -Math.cos(yaw);
-        const rightX = Math.cos(yaw);
-        const rightZ = -Math.sin(yaw);
-        const wx = fwdX * (-moveFwd) + rightX * moveSide;
-        const wz = fwdZ * (-moveFwd) + rightZ * moveSide;
-        const speed = (isSprinting ? 8.8 : 4.9) * inputMag;
-        const norm = Math.hypot(wx, wz) || 1;
-        _desired.set((wx / norm) * speed, 0, (wz / norm) * speed);
-        _vel.lerp(_desired, 1 - Math.exp(-10.5 * dt));
-        player.position.x += _vel.x * dt;
-        player.position.z += _vel.z * dt;
-        resolveActorOverlaps(player, 0.5);
+      // On-foot third-person GTA-style locomotion with surface physics & fixed-step solid collisions
+      let landImpact = 0;
+      const pSurf = getSurface(player.position.x, player.position.z, player.position.y);
 
-        const targetAngle = aiming ? yaw + Math.PI : Math.atan2(_vel.x, _vel.z);
-        let diff = targetAngle - player.rotation.y;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        player.rotation.y += diff * (1 - Math.exp(-14 * dt));
-      } else {
-        _vel.multiplyScalar(Math.exp(-8.8 * dt));
-        if (aiming) {
-          let diff = yaw + Math.PI - player.rotation.y;
+      fixedStepper.step(dt, (stepDt) => {
+        if (moving) {
+          const fwdX = -Math.sin(yaw);
+          const fwdZ = -Math.cos(yaw);
+          const rightX = Math.cos(yaw);
+          const rightZ = -Math.sin(yaw);
+          const wx = fwdX * (-moveFwd) + rightX * moveSide;
+          const wz = fwdZ * (-moveFwd) + rightZ * moveSide;
+          const speed = (isSprinting ? 8.8 : 4.9) * inputMag * pSurf.speedMult;
+          const norm = Math.hypot(wx, wz) || 1;
+          _desired.set((wx / norm) * speed, 0, (wz / norm) * speed);
+          _vel.lerp(_desired, 1 - Math.exp(-11.0 * pSurf.grip * stepDt));
+          player.position.x += _vel.x * stepDt;
+          player.position.z += _vel.z * stepDt;
+          const hit = resolveActorOverlaps(player, 0.48, 1.78);
+          if (hit && hit.hit) {
+            const vn = _vel.x * hit.nx + _vel.z * hit.nz;
+            if (vn < 0) {
+              _vel.x -= vn * hit.nx;
+              _vel.z -= vn * hit.nz;
+            }
+          }
+
+          const targetAngle = aiming ? yaw + Math.PI : Math.atan2(_vel.x, _vel.z);
+          let diff = targetAngle - player.rotation.y;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          player.rotation.y += diff * (1 - Math.exp(-14 * dt));
+          player.rotation.y += diff * (1 - Math.exp(-14 * stepDt));
+        } else {
+          _vel.multiplyScalar(Math.exp(-9.0 * stepDt));
+          if (aiming) {
+            let diff = yaw + Math.PI - player.rotation.y;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            player.rotation.y += diff * (1 - Math.exp(-14 * stepDt));
+          }
         }
-      }
 
-      const groundY = Math.max(WATER_LEVEL + 0.05, getGroundY(player.position.x, player.position.z, player.position.y));
-      let landImpact = 0;
-      if (keys.Space && grounded) {
-        velY = 6.2;
-        grounded = false;
-      }
-      if (!grounded) {
-        velY -= 16.5 * dt;
-        player.position.y += velY * dt;
-        if (player.position.y <= groundY) {
-          landImpact = velY;
-          player.position.y = groundY;
-          velY = 0;
-          grounded = true;
+        const groundY = Math.max(WATER_LEVEL + 0.05, getSurface(player.position.x, player.position.z, player.position.y).y);
+        if (keys.Space && grounded) {
+          velY = 6.2;
+          grounded = false;
         }
-      } else {
-        player.position.y = THREE.MathUtils.damp(player.position.y, groundY, 16, dt);
-      }
+        if (!grounded) {
+          velY -= 16.5 * stepDt;
+          player.position.y += velY * stepDt;
+          if (player.position.y <= groundY) {
+            landImpact = velY;
+            player.position.y = groundY;
+            velY = 0;
+            grounded = true;
+          }
+        } else {
+          player.position.y = THREE.MathUtils.damp(player.position.y, groundY, 18, stepDt);
+        }
+      });
 
       const nearVeh = getNearestVehicle(6.8);
       if (nearVeh) {
@@ -2247,6 +2292,9 @@ function tick() {
 
     drawMinimap();
   }
+
+  // Distance-based LOD & shadow culling for smooth Android framerate
+  lodManager.update(camera.position, dt);
 
   renderer.render(scene, camera);
   if (isSoftwareGl) afterDraw(tick);
