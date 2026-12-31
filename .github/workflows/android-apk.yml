@@ -53,7 +53,17 @@ jobs:
             find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name sdkmanager -type f
             exit 1
           fi
+          # sdkmanager exits after accepting all licenses; "yes" may then
+          # receive SIGPIPE (Broken pipe). Keep pipefail disabled only for
+          # this pipeline so the sdkmanager exit status is preserved.
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
+          LICENSE_STATUS=$?
+          set -o pipefail
+          if [[ "$LICENSE_STATUS" -ne 0 ]]; then
+            echo "Android SDK license acceptance failed (exit $LICENSE_STATUS)"
+            exit "$LICENSE_STATUS"
+          fi
           "$SDKMANAGER" --install "platform-tools" "platforms;android-37" "build-tools;37.0.0"
 
       - name: Install JavaScript dependencies
