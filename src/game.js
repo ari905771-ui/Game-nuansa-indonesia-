@@ -24,6 +24,7 @@ import {
 } from "./game/world.js";
 import { createCharacterRig, normalizeMapModel, applyAnimeShader } from "./game/rig.js";
 import { createAudioEngine } from "./game/audio.js";
+import { createLivingWorldSystems } from "./game/living-world.js";
 import {
   saveGlbAsset,
   loadGlbAsset,
@@ -590,6 +591,22 @@ function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (el.style.display = "none"), 2600);
 }
+
+const livingWorld = createLivingWorldSystems({
+  player,
+  npcs,
+  vehicles,
+  audio,
+  toast,
+  getMoney: () => money,
+  setMoney: value => { money = Math.max(0, Math.floor(value)); },
+  getHealth: () => health,
+  setHealth: value => { health = Math.max(0, Math.min(100, value)); },
+  updateHud: () => updateStatsHud(),
+  getWeatherIndex: () => weatherIdx,
+  setWeatherIndex: value => { weatherIdx = value; },
+  applyWeather,
+});
 
 let saveIndTimer = 0;
 function flashSavedIndicator(text = "● Auto-Saved") {
@@ -1809,6 +1826,7 @@ function tick() {
   }
 
   if (inGameplay && !paused) {
+    livingWorld.tick(dt, gameMinutes, wanted);
     autoSaveTimer += dt;
     if (autoSaveTimer >= 14) {
       autoSaveTimer = 0;
