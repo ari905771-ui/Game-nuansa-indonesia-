@@ -108,6 +108,31 @@ jobs:
       - name: Sync web assets to Android
         run: npx cap sync android
 
+      - name: Update deprecated ProGuard default file
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          build_file = Path("android/app/build.gradle")
+          if not build_file.exists():
+              raise SystemExit("android/app/build.gradle was not generated")
+          source = build_file.read_text()
+          updated = re.sub(
+              r"getDefaultProguardFile\(['\"]proguard-android\.txt['\"]\)",
+              "getDefaultProguardFile('proguard-android-optimize.txt')",
+              source,
+          )
+          if updated == source and "proguard-android-optimize.txt" not in source:
+              raise SystemExit("Deprecated ProGuard reference not found; inspect generated Gradle file")
+          build_file.write_text(updated)
+          print("ProGuard default file:")
+          for line in updated.splitlines():
+              if "proguard-android" in line:
+                  print(line.strip())
+          PY
+
       - name: Build debug APK
         working-directory: android
         run: ./gradlew --no-daemon --stacktrace assembleDebug
